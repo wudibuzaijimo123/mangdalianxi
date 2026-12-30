@@ -1,4 +1,4 @@
-import { pointerToCanvasUV } from './pointer-coordinates.js?v=3';
+import { pointerToCanvasUV } from './pointer-coordinates.js?v=5';
 import {
   DESIGN_W,
   resolveSafeRegions,
@@ -7,10 +7,10 @@ import {
   isPointInteractiveInRegions,
   placeCenteredHitboxInRegions,
   drawFittedText
-} from './safe-layout.js?v=3';
-import { createCloudProgress } from './cloud-progress.js?v=3';
-import { createAudioBank } from './audio-bank.js?v=3';
-import { createScene as createFeedScene } from './scenes/feed.js?v=3';
+} from './safe-layout.js?v=5';
+import { createCloudProgress } from './cloud-progress.js?v=5';
+import { createAudioBank } from './audio-bank.js?v=5';
+import { createScene as createFeedScene } from './scenes/feed.js?v=5';
 
 var canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
@@ -135,7 +135,7 @@ function refreshLayout() {
 
 function preloadDetailModule() {
   if (!detailModulePromise) {
-    detailModulePromise = import('./scenes/detail.js?v=3');
+    detailModulePromise = import('./scenes/detail.js?v=5');
   }
   return detailModulePromise;
 }

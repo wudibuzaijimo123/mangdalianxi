@@ -1,5 +1,5 @@
-import { DESIGN_W, drawFittedText } from './safe-layout.js?v=3';
-import { KEY_SOUNDS } from './audio-bank.js?v=3';
+import { DESIGN_W, drawFittedText } from './safe-layout.js?v=5';
+import { KEY_SOUNDS } from './audio-bank.js?v=5';
 
 export const ROUND_SIZE = 15;
 
@@ -220,7 +220,8 @@ export const QWERTY_ROWS = [
 
 const QWERTY_POS = {};
 (function initQwertyPos() {
-  var rowOffsets = [0, 0.5, 1.0];
+  /* Real iPhone iOS 26-key staggered offsets: Row 1 = 0, Row 2 = 0.5, Row 3 (Z..M) = 1.5 (Z under S, X under D, N under J) */
+  var rowOffsets = [0, 0.5, 1.5];
   for (var r = 0; r < QWERTY_ROWS.length; r++) {
     for (var c = 0; c < QWERTY_ROWS[r].length; c++) {
       QWERTY_POS[QWERTY_ROWS[r][c]] = { x: c + rowOffsets[r], y: r };
@@ -757,105 +758,165 @@ export function drawWordPromptAndSlots(ctx, cx, topY, cardW, font, compact) {
   drawFittedText(ctx, subText, cx, infoY, cardW - 34, compact ? 21 : 23, 16, font, '600');
 }
 
-/* Build 26-key OR 9-key blank keyboard hitbox layout with adaptive keyHeight */
-export function buildKeyboardLayout(cx, topY, chassisW, customKeyH) {
-  var padX = 12;
-  var padTop = 12;
-  var innerW = chassisW - padX * 2;
-  var keys = [];
-  var bsRect = null;
-  var totalH = 0;
-  var legendH = 46;
+/* Strictly aspect-locked proportional real iPhone 26-key & 9-key keyboard layout.
+   Scales uniformly with chassisW (and optional maxChassisH) — never stretches keys! */
+export function buildKeyboardLayout(cx, topY, maxChassisW, maxChassisH) {
+  var legendH = 44;
+  var padX = 10;
+  var padTop = 14;
+  var chassisW = maxChassisW;
 
   if (game.mode === '9') {
-    var gapX = 12;
-    var gapY = 10;
-    var bsW = Math.round(innerW * 0.22);
-    var gridW = innerW - bsW - gapX;
-    var kW = Math.floor((gridW - gapX * 2) / 3);
-    var kH = customKeyH || 92;
-    var actualGridW = kW * 3 + gapX * 2;
-    var startX = Math.round(cx - (actualGridW + gapX + bsW) / 2);
+    /* Real iPhone 9-key proportions:
+       Left decorative symbol rail (0.62*kW) + 3 grid keys (3*kW) + Right backspace (0.72*kW) + 4 gaps (4*0.10*kW)
+       Total inner units = 0.62 + 3 + 0.72 + 0.40 = 4.74 * kW
+       Real iOS 9-key cap aspect ratio: kH = kW * 0.58, rowGap = kW * 0.11 */
+    var unitsW9 = 4.74;
+    var unitsH9 = 3 * 0.58 + 2 * 0.11; // 1.96 * kW
+    var kW9 = (chassisW - padX * 2) / unitsW9;
+    if (maxChassisH && (padTop + kW9 * unitsH9 + legendH) > maxChassisH) {
+      kW9 = Math.max(84, (maxChassisH - padTop - legendH) / unitsH9);
+      chassisW = Math.round(kW9 * unitsW9 + padX * 2);
+    }
+    var kH9 = Math.round(kW9 * 0.58);
+    var gapX9 = Math.round(kW9 * 0.10);
+    var gapY9 = Math.round(kW9 * 0.11);
+    var railW = Math.round(kW9 * 0.62);
+    var bsW9 = Math.round(kW9 * 0.72);
+    var kWi9 = Math.round(kW9);
+    var totalInner9 = railW + gapX9 + kWi9 * 3 + gapX9 * 2 + gapX9 + bsW9;
+    var startX9 = Math.round(cx - totalInner9 / 2);
+    var gridStartX = startX9 + railW + gapX9;
+    var gridH9 = kH9 * 3 + gapY9 * 2;
 
+    var keys9 = [];
     for (var i = 0; i < T9_KEYS.length; i++) {
       var tk = T9_KEYS[i];
-      keys.push({
+      keys9.push({
         id: tk.id,
         homing: tk.id === '5',
-        x: startX + tk.col * (kW + gapX),
-        y: topY + padTop + tk.row * (kH + gapY),
-        w: kW,
-        h: kH
+        x: gridStartX + tk.col * (kWi9 + gapX9),
+        y: topY + padTop + tk.row * (kH9 + gapY9),
+        w: kWi9,
+        h: kH9
       });
     }
-    bsRect = {
-      id: 'backspace',
-      x: startX + actualGridW + gapX,
+    var railRect = {
+      x: startX9,
       y: topY + padTop,
-      w: bsW,
-      h: kH * 3 + gapY * 2
+      w: railW,
+      h: gridH9,
+      kind: 'rail'
     };
-    totalH = padTop + kH * 3 + gapY * 2 + legendH;
-  } else {
-    var qGapX = 6;
-    var qGapY = 9;
-    var qW = Math.floor((innerW - qGapX * 9) / 10);
-    var qH = customKeyH || 94;
-    var row0W = qW * 10 + qGapX * 9;
-    var row0X = Math.round(cx - row0W / 2);
-
-    for (var c0 = 0; c0 < 10; c0++) {
-      keys.push({
-        id: QWERTY_ROWS[0][c0],
-        homing: false,
-        x: row0X + c0 * (qW + qGapX),
-        y: topY + padTop,
-        w: qW,
-        h: qH
-      });
-    }
-    var row1W = qW * 9 + qGapX * 8;
-    var row1X = Math.round(cx - row1W / 2);
-    for (var c1 = 0; c1 < 9; c1++) {
-      var id1 = QWERTY_ROWS[1][c1];
-      keys.push({
-        id: id1,
-        homing: id1 === 'f' || id1 === 'j',
-        x: row1X + c1 * (qW + qGapX),
-        y: topY + padTop + qH + qGapY,
-        w: qW,
-        h: qH
-      });
-    }
-    var row2Y = topY + padTop + (qH + qGapY) * 2;
-    var bsGap = 8;
-    var row2LeftX = row1X;
-    for (var c2 = 0; c2 < 7; c2++) {
-      keys.push({
-        id: QWERTY_ROWS[2][c2],
-        homing: false,
-        x: row2LeftX + c2 * (qW + qGapX),
-        y: row2Y,
-        w: qW,
-        h: qH
-      });
-    }
-    var afterM = row2LeftX + 7 * (qW + qGapX) - qGapX + bsGap;
-    var row0Right = row0X + row0W;
-    bsRect = {
+    var bsRect9 = {
       id: 'backspace',
-      x: afterM,
-      y: row2Y,
-      w: Math.max(90, row0Right - afterM),
-      h: qH
+      x: gridStartX + kWi9 * 3 + gapX9 * 2 + gapX9,
+      y: topY + padTop,
+      w: bsW9,
+      h: gridH9
     };
-    totalH = padTop + qH * 3 + qGapY * 2 + legendH;
+    var totalH9 = padTop + gridH9 + legendH;
+    return {
+      chassis: { x: Math.round(cx - chassisW / 2), y: topY, w: chassisW, h: totalH9 },
+      keys: keys9,
+      decorKeys: [railRect],
+      backspace: bsRect9
+    };
   }
 
+  /* Real iPhone 26-key QWERTY proportions:
+     Row 0 (10 keys): 10*u + 9*(0.17*u) = 11.53*u
+     Real iOS keycap aspect ratio: kH = 1.28 * u (33pt : 42pt), rowGap = 0.28 * u */
+  var gapRatioX = 0.17;
+  var keyRatioH = 1.28;
+  var gapRatioY = 0.28;
+  var unitsW26 = 10 + 9 * gapRatioX;          // 11.53
+  var unitsH26 = 3 * keyRatioH + 2 * gapRatioY; // 4.40
+
+  var u = (chassisW - padX * 2) / unitsW26;
+  if (maxChassisH && (padTop + u * unitsH26 + legendH) > maxChassisH) {
+    u = Math.max(40, (maxChassisH - padTop - legendH) / unitsH26);
+    chassisW = Math.round(u * unitsW26 + padX * 2);
+  }
+
+  var qW = Math.floor(u);
+  var qGapX = Math.max(4, Math.round(u * gapRatioX));
+  var qH = Math.round(u * keyRatioH);
+  var qGapY = Math.max(8, Math.round(u * gapRatioY));
+  var stepX = qW + qGapX;
+
+  var row0W = qW * 10 + qGapX * 9;
+  var row0X = Math.round(cx - row0W / 2);
+  var row0Right = row0X + row0W;
+
+  var keys26 = [];
+  /* Row 0: Q..P (10 keys) */
+  for (var c0 = 0; c0 < 10; c0++) {
+    keys26.push({
+      id: QWERTY_ROWS[0][c0],
+      homing: false,
+      x: row0X + c0 * stepX,
+      y: topY + padTop,
+      w: qW,
+      h: qH
+    });
+  }
+
+  /* Row 1: A..L (9 keys, exact 0.5-key stagger centered) */
+  var row1W = qW * 9 + qGapX * 8;
+  var row1X = Math.round(cx - row1W / 2);
+  var row1Y = topY + padTop + qH + qGapY;
+  for (var c1 = 0; c1 < 9; c1++) {
+    var id1 = QWERTY_ROWS[1][c1];
+    keys26.push({
+      id: id1,
+      homing: id1 === 'f' || id1 === 'j',
+      x: row1X + c1 * stepX,
+      y: row1Y,
+      w: qW,
+      h: qH
+    });
+  }
+
+  /* Row 2: Z..M (7 keys, exact real iOS alignment: centered directly under S..K!) */
+  var row2W = qW * 7 + qGapX * 6;
+  var row2X = Math.round(cx - row2W / 2);
+  var row2Y = topY + padTop + (qH + qGapY) * 2;
+  for (var c2 = 0; c2 < 7; c2++) {
+    keys26.push({
+      id: QWERTY_ROWS[2][c2],
+      homing: false,
+      x: row2X + c2 * stepX,
+      y: row2Y,
+      w: qW,
+      h: qH
+    });
+  }
+
+  /* Left Shift visual landmark (exact real iPhone symmetry) & Right Backspace key */
+  var sideGap = Math.max(8, Math.round(qGapX * 1.35));
+  var shiftRect = {
+    x: row0X,
+    y: row2Y,
+    w: Math.max(qW, row2X - sideGap - row0X),
+    h: qH,
+    kind: 'shift'
+  };
+  var bsX = row2X + row2W + sideGap;
+  var bsRect26 = {
+    id: 'backspace',
+    x: bsX,
+    y: row2Y,
+    w: Math.max(qW, row0Right - bsX),
+    h: qH
+  };
+
+  var totalH26 = padTop + qH * 3 + qGapY * 2 + legendH;
   return {
-    chassis: { x: Math.round(cx - chassisW / 2), y: topY, w: chassisW, h: totalH },
-    keys: keys,
-    backspace: bsRect
+    chassis: { x: Math.round(cx - chassisW / 2), y: topY, w: chassisW, h: totalH26 },
+    keys: keys26,
+    decorKeys: [shiftRect],
+    backspace: bsRect26
   };
 }
 
@@ -971,6 +1032,49 @@ export function drawKeyboard(ctx, layout, font) {
       fillRoundRect(ctx, kx + kw / 2 - hw / 2, ky + kh / 2 - 2, hw, 4, 2);
       ctx.fillStyle = theme.homing;
       ctx.fill();
+    }
+  }
+
+  /* Subtle decorative landmark keys (Shift cap on 26-key, left symbol rail on 9-key) for exact real-iPhone alignment */
+  if (layout.decorKeys) {
+    for (var d = 0; d < layout.decorKeys.length; d++) {
+      var dk = layout.decorKeys[d];
+      var dRad = dk.kind === 'rail' ? 16 : 11;
+      fillRoundRect(ctx, dk.x, dk.y, dk.w, dk.h, dRad);
+      ctx.fillStyle = theme.pillBg;
+      ctx.fill();
+      ctx.strokeStyle = theme.chassisBorder;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      /* Subtle minimal icon on Shift or rail */
+      ctx.save();
+      ctx.strokeStyle = theme.textMuted;
+      ctx.fillStyle = theme.textMuted;
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      var dcx = dk.x + dk.w / 2;
+      var dcy = dk.y + dk.h / 2;
+      if (dk.kind === 'shift') {
+        ctx.beginPath();
+        ctx.moveTo(dcx, dcy - 10);
+        ctx.lineTo(dcx + 10, dcy + 1);
+        ctx.lineTo(dcx + 4, dcy + 1);
+        ctx.lineTo(dcx + 4, dcy + 10);
+        ctx.lineTo(dcx - 4, dcy + 10);
+        ctx.lineTo(dcx - 4, dcy + 1);
+        ctx.lineTo(dcx - 10, dcy + 1);
+        ctx.closePath();
+        ctx.stroke();
+      } else if (dk.kind === 'rail') {
+        for (var dot = -1; dot <= 1; dot++) {
+          ctx.beginPath();
+          ctx.arc(dcx, dcy + dot * 26, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
     }
   }
 

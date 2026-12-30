@@ -1,5 +1,5 @@
-import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=3';
-import { KEY_SOUNDS } from '../audio-bank.js?v=3';
+import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=5';
+import { KEY_SOUNDS } from '../audio-bank.js?v=5';
 import {
   THEMES,
   WORD_PACKS,
@@ -25,7 +25,7 @@ import {
   drawPillButton,
   drawEffects,
   drawCompletionCard
-} from '../blind-keyboard.js?v=3';
+} from '../blind-keyboard.js?v=5';
 
 export function prepareScene() {
   return Promise.resolve();
@@ -74,13 +74,12 @@ export function createScene() {
     var themeH = compact ? 58 : 68;
 
     var topChromeH = navH + gapSm + packH + gapSm + sndH + gapSm;
-    var maxKeyArea = availH - topChromeH - statusH - minPromptH - gapSm * 3 - actH - themeH - 76;
-    var keyH = Math.max(66, Math.min(108, Math.floor((maxKeyArea - 22) / 3)));
+    var maxKbH = Math.max(230, availH - topChromeH - statusH - minPromptH - gapSm * 3 - actH - themeH - 22);
 
     topY = Math.round(sa.top + 6);
     var cardTop = topY + topChromeH;
     var cardBottom = Math.round(sa.bottom - 6);
-    var maxCardH = Math.min(availH - topChromeH - 12, 1180);
+    var maxCardH = Math.min(availH - topChromeH - 12, 1140);
     if (cardBottom - cardTop > maxCardH) {
       var extra = (cardBottom - cardTop) - maxCardH;
       topY += Math.round(extra * 0.45);
@@ -126,9 +125,9 @@ export function createScene() {
     ui.switchModeBtn = { x: innerLeft + btnW1 + aGap, y: actY, w: btnW2, h: actH };
     ui.resetBtn = { x: innerLeft + btnW1 + btnW2 + aGap * 2, y: actY, w: btnW3, h: actH };
 
-    var kbProbe = buildKeyboardLayout(cx, 0, innerW, keyH);
+    var kbProbe = buildKeyboardLayout(cx, 0, innerW, maxKbH);
     var kbTop = actY - gapSm - kbProbe.chassis.h;
-    ui.keyboard = buildKeyboardLayout(cx, kbTop, innerW, keyH);
+    ui.keyboard = buildKeyboardLayout(cx, kbTop, innerW, maxKbH);
 
     var upperTop = cardTop + statusH;
     var upperH = Math.max(minPromptH, kbTop - upperTop);

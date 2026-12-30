@@ -1,5 +1,5 @@
-import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=3';
-import { KEY_SOUNDS } from '../audio-bank.js?v=3';
+import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=5';
+import { KEY_SOUNDS } from '../audio-bank.js?v=5';
 import {
   THEMES,
   ROUND_SIZE,
@@ -23,7 +23,7 @@ import {
   drawPillButton,
   drawEffects,
   drawCompletionCard
-} from '../blind-keyboard.js?v=3';
+} from '../blind-keyboard.js?v=5';
 
 export function createScene() {
   var app = null;
@@ -64,11 +64,10 @@ export function createScene() {
     var ctaH = compact ? 76 : 86;
     var gap = compact ? 12 : 16;
 
-    /* Scale keycap height generously to fill vertical viewport cleanly without empty voids */
-    var minPromptH = compact ? 172 : 196;
+    /* Build strictly aspect-locked real-iPhone proportional keyboard inside remaining vertical space */
+    var minPromptH = compact ? 168 : 194;
     var bottomStackFixed = gap + actH + gap + themeH + 16 + gap + ctaH;
-    var maxKeyArea = availH - headerH - statusH - minPromptH - bottomStackFixed - 62;
-    var keyH = Math.max(70, Math.min(114, Math.floor((maxKeyArea - 22) / 3)));
+    var maxKbH = Math.max(240, availH - headerH - statusH - minPromptH - bottomStackFixed - 16);
 
     /* Anchor header cleanly near top and CTA cleanly near bottom -> full-screen native app feel! */
     headerY = Math.round(sa.top + 6);
@@ -77,7 +76,7 @@ export function createScene() {
     var cardBottom = ctaY - gap;
 
     /* Prevent excessive stretching on ultra-tall screens: cap card height nicely */
-    var maxCardH = Math.min(availH - headerH - ctaH - gap - 12, 1280);
+    var maxCardH = Math.min(availH - headerH - ctaH - gap - 12, 1240);
     if (cardBottom - cardTop > maxCardH) {
       var extra = (cardBottom - cardTop) - maxCardH;
       headerY += Math.round(extra * 0.45);
@@ -92,7 +91,7 @@ export function createScene() {
     ui.soundBtn = { x: cardX + cardW - 284, y: cardTop + 14, w: 140, h: 46 };
     ui.modeTopBtn = { x: cardX + cardW - 134, y: cardTop + 14, w: 118, h: 46 };
 
-    /* Anchor theme pills, action row, and keyboard cleanly from bottom of card upward (thumb ergonomic zone!) */
+    /* Anchor theme pills, action row, and proportional real-iPhone keyboard in the lower ergonomic thumb zone */
     var themeY = cardBottom - themeH - 16;
     var themeGap = 10;
     var themeW = Math.floor((innerW - themeGap * 2) / 3);
@@ -113,9 +112,9 @@ export function createScene() {
     ui.skipBtn = { x: innerLeft, y: actY, w: skipW, h: actH };
     ui.switchModeBtn = { x: innerLeft + skipW + btnGap, y: actY, w: innerW - skipW - btnGap, h: actH };
 
-    var kbProbe = buildKeyboardLayout(cx, 0, innerW, keyH);
+    var kbProbe = buildKeyboardLayout(cx, 0, innerW, maxKbH);
     var kbTop = actY - gap - kbProbe.chassis.h;
-    ui.keyboard = buildKeyboardLayout(cx, kbTop, innerW, keyH);
+    ui.keyboard = buildKeyboardLayout(cx, kbTop, innerW, maxKbH);
 
     /* Center the word prompt & pinyin slots gracefully in the upper space between progress bar & keyboard */
     var upperTop = cardTop + statusH;
