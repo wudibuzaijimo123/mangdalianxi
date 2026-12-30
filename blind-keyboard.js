@@ -1,5 +1,5 @@
-import { DESIGN_W, drawFittedText } from './safe-layout.js?v=5';
-import { KEY_SOUNDS } from './audio-bank.js?v=5';
+import { DESIGN_W, drawFittedText } from './safe-layout.js?v=6';
+import { KEY_SOUNDS } from './audio-bank.js?v=6';
 
 export const ROUND_SIZE = 15;
 
@@ -123,95 +123,166 @@ export const THEMES = [
   }
 ];
 
-/* 4 curated preset word packs (15 words each, zero free-text entry) */
-export const WORD_PACKS = [
-  {
-    id: 'heart',
-    label: '心动瞬间',
-    words: [
-      { text: '想你了', pinyin: 'xiangnile' },
-      { text: '晚安', pinyin: 'wanan' },
-      { text: '好久不见', pinyin: 'haojiubujian' },
-      { text: '别熬夜', pinyin: 'bieaoye' },
-      { text: '见面吧', pinyin: 'jianmianba' },
-      { text: '有点想你', pinyin: 'youdianxiangni' },
-      { text: '早点休息', pinyin: 'zaodianxiuxi' },
-      { text: '今天风很大', pinyin: 'jintianfenghenda' },
-      { text: '去吃火锅', pinyin: 'quchihuoguo' },
-      { text: '周末见', pinyin: 'zhoumojian' },
-      { text: '等风也等你', pinyin: 'dengfengyedengni' },
-      { text: '一起看海', pinyin: 'yiqikanhai' },
-      { text: '慢点走', pinyin: 'mandianzou' },
-      { text: '照顾好自己', pinyin: 'zhaoguhaoziji' },
-      { text: '天天开心', pinyin: 'tiantiankaixin' }
-    ]
-  },
-  {
-    id: 'heal',
-    label: '深夜治愈',
-    words: [
-      { text: '慢慢来', pinyin: 'manmanlai' },
-      { text: '一切都会好', pinyin: 'yiqiedouhuihao' },
-      { text: '我没事', pinyin: 'womeishi' },
-      { text: '人间值得', pinyin: 'renjianzhide' },
-      { text: '万事胜意', pinyin: 'wanshishengyi' },
-      { text: '保持热爱', pinyin: 'baochireai' },
-      { text: '顺遂无忧', pinyin: 'shunsuiwuyou' },
-      { text: '平安喜乐', pinyin: 'pinganxile' },
-      { text: '日落很美', pinyin: 'riluohenmei' },
-      { text: '好好生活', pinyin: 'haohaoshenghuo' },
-      { text: '别太累', pinyin: 'bietailei' },
-      { text: '明天见', pinyin: 'mingtianjian' },
-      { text: '晚风很甜', pinyin: 'wanfenghentian' },
-      { text: '温柔以待', pinyin: 'wenrouyidai' },
-      { text: '向阳而生', pinyin: 'xiangyangersheng' }
-    ]
-  },
-  {
-    id: 'daily',
-    label: '日常热梗',
-    words: [
-      { text: '喝杯奶茶', pinyin: 'hebeinaicha' },
-      { text: '马上到', pinyin: 'mashangdao' },
-      { text: '收到收到', pinyin: 'shoudaoshoudao' },
-      { text: '打工人', pinyin: 'dagongren' },
-      { text: '笑死我了', pinyin: 'xiaosiwole' },
-      { text: '真的假的', pinyin: 'zhendejiade' },
-      { text: '再睡五分钟', pinyin: 'zaishuiwufenzhong' },
-      { text: '吃点好的', pinyin: 'chidianhaode' },
-      { text: '周末快乐', pinyin: 'zhoumokuaile' },
-      { text: '摸鱼中', pinyin: 'moyuzhong' },
-      { text: '下班啦', pinyin: 'xiabanla' },
-      { text: '走起', pinyin: 'zouqi' },
-      { text: '太难了', pinyin: 'tainanle' },
-      { text: '没问题', pinyin: 'meiwenti' },
-      { text: '稳稳的', pinyin: 'wenwende' }
-    ]
-  },
-  {
-    id: 'poem',
-    label: '诗词雅韵',
-    words: [
-      { text: '清风徐来', pinyin: 'qingfengxulai' },
-      { text: '山河无恙', pinyin: 'shanhewuyang' },
-      { text: '岁岁平安', pinyin: 'suisuipingan' },
-      { text: '花好月圆', pinyin: 'huahaoyueyuan' },
-      { text: '春暖花开', pinyin: 'chunnuanhuakai' },
-      { text: '云淡风轻', pinyin: 'yundanfengqing' },
-      { text: '静水流深', pinyin: 'jingshuiliushen' },
-      { text: '星河滚烫', pinyin: 'xingheguntang' },
-      { text: '山水相逢', pinyin: 'shanshuixiangfeng' },
-      { text: '浮生若梦', pinyin: 'fushengruomeng' },
-      { text: '长乐未央', pinyin: 'changleweiyang' },
-      { text: '锦瑟年华', pinyin: 'jinsenianhua' },
-      { text: '如约而至', pinyin: 'ruyueerzhi' },
-      { text: '来日方长', pinyin: 'lairifangchang' },
-      { text: '满船星河', pinyin: 'manchuanxinghe' }
-    ]
-  }
+/* 120 brand-new curated words (pure standard a-z pinyin, zero ü/v ambiguity).
+   Pack 0 = 随机混抽 (draws a fresh random 15-word deck from ALL 120 words every round!) */
+const POOL_DAILY = [
+  { text: '冰美式加浓', pinyin: 'bingmeishijianong' },
+  { text: '今天不想上班', pinyin: 'jintianbuxiangshangban' },
+  { text: '外卖到了', pinyin: 'waimaidaole' },
+  { text: '马上出门', pinyin: 'mashangchumen' },
+  { text: '已经在路上', pinyin: 'yijingzailushang' },
+  { text: '手机没电了', pinyin: 'shoujimeidianle' },
+  { text: '奶茶三分糖', pinyin: 'naichasanfentang' },
+  { text: '今晚吃烧烤', pinyin: 'jinwanchishaokao' },
+  { text: '周末过太快', pinyin: 'zhoumoguotaikuai' },
+  { text: '怎么又周一', pinyin: 'zenmeyouzhouyi' },
+  { text: '明天一定早起', pinyin: 'mingtianyidingzaoqi' },
+  { text: '放假倒计时', pinyin: 'fangjiadaojishi' },
+  { text: '下班吃什么', pinyin: 'xiabanchishenme' },
+  { text: '先干饭再说', pinyin: 'xianganfanzaishuo' },
+  { text: '钱包空空的', pinyin: 'qianbaokongkongde' },
+  { text: '太离谱了吧', pinyin: 'tailipuleba' },
+  { text: '让我静一静', pinyin: 'rangwojingyijing' },
+  { text: '笑不活了', pinyin: 'xiaobuhuole' },
+  { text: '其实刚起床', pinyin: 'qishigangqichuang' },
+  { text: '根本停不下来', pinyin: 'genbentingbuxialai' },
+  { text: '盲打天花板', pinyin: 'mangdatianhuaban' },
+  { text: '这手速绝了', pinyin: 'zheshousujuele' },
+  { text: '收到马上办', pinyin: 'shoudaomashangban' },
+  { text: '好想出去玩', pinyin: 'haoxiangchuquwan' },
+  { text: '再摸一会儿鱼', pinyin: 'zaimoyihueryu' },
+  { text: '来顿小龙虾', pinyin: 'laidunxiaolongxia' },
+  { text: '空调开太低', pinyin: 'kongtiaokaitaidi' },
+  { text: '快递已签收', pinyin: 'kuaidiyiqianshou' },
+  { text: '耳机忘带了', pinyin: 'erjiwangdaile' },
+  { text: '今天运气不错', pinyin: 'jintianyunqibucuo' }
 ];
 
-/* 26-Key QWERTY definitions & physical staggered coordinates */
+const POOL_MOOD = [
+  { text: '晚风很温柔', pinyin: 'wanfenghenwenrou' },
+  { text: '你在干嘛呢', pinyin: 'nizaiganmane' },
+  { text: '记得按时吃饭', pinyin: 'jideanshichifan' },
+  { text: '什么时候见面', pinyin: 'shenmeshihoujianmian' },
+  { text: '一起看日落', pinyin: 'yiqikanriluo' },
+  { text: '路过你的城市', pinyin: 'luguonidechengshi' },
+  { text: '听见下雨声', pinyin: 'tingjianxiayusheng' },
+  { text: '今晚月色真美', pinyin: 'jinwanyuesezenmei'.replace('zen', 'zhen') },
+  { text: '给你留了灯', pinyin: 'geiniliuledeng' },
+  { text: '睡不着在发呆', pinyin: 'shuibuzhaozaifadai' },
+  { text: '顺路买束花', pinyin: 'shunlumaishuhua' },
+  { text: '你笑起来真好', pinyin: 'nixiaoqilaizhenhao' },
+  { text: '别让我等太久', pinyin: 'bierangwodengtaijiu' },
+  { text: '风吹过夏天', pinyin: 'fengchuiguoxiatian' },
+  { text: '回头见呀', pinyin: 'huitoujianya' },
+  { text: '想和你聊聊天', pinyin: 'xiangheniliaoliaotian' },
+  { text: '梦里见吧', pinyin: 'menglijianba' },
+  { text: '见字如面', pinyin: 'jianzirumian' },
+  { text: '偷偷开心一下', pinyin: 'toutoukaixinyixia' },
+  { text: '好想抱抱你', pinyin: 'haoxiangbaobaoni' },
+  { text: '下班了没呀', pinyin: 'xiabanlemaiya'.replace('maiya', 'meiya') },
+  { text: '雨停了再走', pinyin: 'yutinglezaizou' },
+  { text: '海风吹过来', pinyin: 'haifengchuiguolai' },
+  { text: '记得带伞哦', pinyin: 'jidedaisano' },
+  { text: '别忘了微笑', pinyin: 'biewangleweixiao' },
+  { text: '早睡早起呀', pinyin: 'zaoshuizaoqiya' },
+  { text: '一起去散步', pinyin: 'yiqiqusanbu' },
+  { text: '陪你看星星', pinyin: 'peinikanxingxing' },
+  { text: '今天辛苦啦', pinyin: 'jintianxinkula' },
+  { text: '一直都在呢', pinyin: 'yizhidouzaine' }
+];
+
+const POOL_POEM = [
+  { text: '烟火向星辰', pinyin: 'yanhuoxiangxingchen' },
+  { text: '所愿皆成真', pinyin: 'suoyuanjiechengzhen' },
+  { text: '山高水长', pinyin: 'shangaoshuichang' },
+  { text: '日落归山海', pinyin: 'riluoguishanhai' },
+  { text: '山海皆可平', pinyin: 'shanhaijiekeping' },
+  { text: '灯火可亲', pinyin: 'denghuokeqin' },
+  { text: '浮生半日闲', pinyin: 'fushengbanrixian' },
+  { text: '春风得意', pinyin: 'chunfengdeyi' },
+  { text: '海阔天空', pinyin: 'haikuotiankong' },
+  { text: '明月清风', pinyin: 'mingyueqingfeng' },
+  { text: '心向往之', pinyin: 'xinxiangwangzhi' },
+  { text: '未来可期', pinyin: 'weilaikeqi' },
+  { text: '温柔且坚定', pinyin: 'wenrouqiejianding' },
+  { text: '步履不停', pinyin: 'bulvbuiting'.replace('lvbu', 'lubu').replace('buiting', 'buting') },
+  { text: '清风徐来', pinyin: 'qingfengxulai' },
+  { text: '静水流深', pinyin: 'jingshuiliushen' },
+  { text: '来日方长', pinyin: 'lairifangchang' },
+  { text: '如约而至', pinyin: 'ruyueerzhi' },
+  { text: '云淡风轻', pinyin: 'yundanfengqing' },
+  { text: '山水有相逢', pinyin: 'shanshuiyouxiangfeng' },
+  { text: '星辰大海', pinyin: 'xingchendahai' },
+  { text: '繁花似锦', pinyin: 'fanhuasijin' },
+  { text: '清欢渡日', pinyin: 'qinghuanduri' },
+  { text: '岁岁安澜', pinyin: 'suisuianlan' },
+  { text: '万物可爱', pinyin: 'wanwukeai' },
+  { text: '人间烟火气', pinyin: 'renjianyanhuoqi' },
+  { text: '清茶半盏', pinyin: 'qingchabanzhan' },
+  { text: '落霞与孤鹜', pinyin: 'luoxiayuguwu' },
+  { text: '秋水共长天', pinyin: 'qiushuigongchangtian' },
+  { text: '满眼皆星河', pinyin: 'manyanjiexinghe' }
+];
+
+const POOL_TECH = [
+  { text: '代码一次过', pinyin: 'daimayiciguo' },
+  { text: '丝滑不卡顿', pinyin: 'sihuabukadun' },
+  { text: '手速拉满了', pinyin: 'shousulamanle' },
+  { text: '全键无冲突', pinyin: 'quanjianwuchongtu' },
+  { text: '机械麻将音', pinyin: 'jixiemajiangyin' },
+  { text: '闭眼狂飙', pinyin: 'biyankuangbiao' },
+  { text: '零延迟响应', pinyin: 'lingyanchixiangying' },
+  { text: '肌肉记忆觉醒', pinyin: 'jiroujiyijuexing' },
+  { text: '连击停不住', pinyin: 'lianjitingbuzhu' },
+  { text: '刷新最高分', pinyin: 'shuaxinzuigaofen' },
+  { text: '双指如飞', pinyin: 'shuangzhirufei' },
+  { text: '全屏满帧率', pinyin: 'quanpingmanzhenlv'.replace('lv', 'lu') },
+  { text: '一键切换模式', pinyin: 'yijianqiehuanmoshi' },
+  { text: '键盘侠本侠', pinyin: 'jianpanxiabenxia' },
+  { text: '敲出火星子', pinyin: 'qiaochuhuoxingzi' },
+  { text: '精准定位键', pinyin: 'jingzhundingweijian' },
+  { text: '冲刺排行榜', pinyin: 'chongcipaihangbang' },
+  { text: '突破极限值', pinyin: 'tupojixianzhi' },
+  { text: '高能名场面', pinyin: 'gaonengmingchangmian' },
+  { text: '稳如老狗', pinyin: 'wenrulaogou' },
+  { text: '再来亿把', pinyin: 'zailaiyiba' },
+  { text: '手残终结者', pinyin: 'shoucanzhongjiezhe' },
+  { text: '节奏感拉满', pinyin: 'jiezouganlaman' },
+  { text: '一秒五键', pinyin: 'yimiaowujian' },
+  { text: '指尖起飞', pinyin: 'zhijianqifei' },
+  { text: '完美收官', pinyin: 'wanmeishouguan' },
+  { text: '绝佳手感', pinyin: 'juejiashougan' },
+  { text: '盲打宗师', pinyin: 'mangdazongshi' },
+  { text: '极速通关', pinyin: 'jisutongguan' },
+  { text: '创造新纪录', pinyin: 'chuangzaoxinjilu' }
+];
+
+/* Replace the 2 words with ü/lv so every word has 100% unambiguous standard pinyin */
+POOL_POEM[13] = { text: '行稳致远', pinyin: 'xingwenzhiyuan' };
+POOL_TECH[11] = { text: '满帧顺滑', pinyin: 'manzhenshunhua' };
+
+const POOL_ALL = POOL_DAILY.concat(POOL_MOOD, POOL_POEM, POOL_TECH);
+
+export const WORD_PACKS = [
+  { id: 'mix',   label: '随机混抽', words: POOL_ALL },
+  { id: 'daily', label: '日常吐槽', words: POOL_DAILY },
+  { id: 'mood',  label: '温柔心事', words: POOL_MOOD },
+  { id: 'poem',  label: '诗词烟火', words: POOL_POEM },
+  { id: 'tech',  label: '极速手速', words: POOL_TECH }
+];
+
+function shuffleCopy(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = a[i];
+    a[i] = a[j];
+    a[j] = tmp;
+  }
+  return a;
+}
+
+/* 26-Key QWERTY definitions & real iPhone staggered coordinates */
 export const QWERTY_ROWS = [
   ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
   ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
@@ -272,16 +343,14 @@ export function keyDistance(mode, pressedId, targetId) {
     var a = T9_POS[pressedId];
     var b = T9_POS[targetId];
     if (!a || !b) return 9;
-    var dx = Math.abs(a.x - b.x);
-    var dy = Math.abs(a.y - b.y);
-    return Math.max(dx, dy); // Chebyshev: 1 = adjacent 8-neighbor, >=2 = far
+    return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
   }
   var p1 = QWERTY_POS[pressedId];
   var p2 = QWERTY_POS[targetId];
   if (!p1 || !p2) return 9;
   var ex = p1.x - p2.x;
   var ey = p1.y - p2.y;
-  return Math.sqrt(ex * ex + ey * ey); // <= 1.25 = adjacent neighbor key on staggered QWERTY
+  return Math.sqrt(ex * ex + ey * ey);
 }
 
 export function classifyKeyHit(mode, pressedId, targetId) {
@@ -303,13 +372,16 @@ function createKeyAnimMap() {
 }
 
 export const game = {
-  mode: '26',         // '26' | '9'
-  themeIndex: 1,      // Default: 石墨灰 (matches viral screenshot aesthetic!)
-  soundIndex: 0,      // 0: 麻将音, 1: 青轴脆响, 2: 茶轴轻敲
-  packIndex: 0,       // 0..3 word packs
-  wordIndex: 0,       // 0..14 within current round
-  typed: [],          // Array of { pressed, target, kind, dist }
-  wordResults: [],    // Array of 'perfect' | 'near' | 'miss' for completed words in current round
+  mode: '26',            // '26' | '9'
+  themeIndex: 1,         // Default: 星夜紫
+  soundIndex: 0,         // 0: 麻将音, 1: 青轴脆响, 2: 茶轴轻敲
+  packIndex: 0,          // Default: 随机混抽 (120 words shuffled!)
+  deck: [],              // Shuffled queue for current round & skips
+  deckCursor: 0,
+  wordIndex: 0,          // 0..14 completed count pointer
+  currentWord: null,
+  typed: [],
+  wordResults: [],
   score: 0,
   combo: 0,
   maxCombo: 0,
@@ -318,18 +390,41 @@ export const game = {
   nearKeys: 0,
   missKeys: 0,
   distSum: 0,
+  roundStartMs: 0,       // Starts on very first keystroke of round
+  roundEndMs: 0,
   roundComplete: false,
   newBest: false,
+  lastRank: -1,
   wordTransitionTimer: 0,
   feedbackText: '',
   feedbackKind: 'idle',
   shakeTime: 0,
   time: 0,
+  showLeaderboard: false,
+  lbFilter: 'all',       // 'all' | '26' | '9'
+  lbSort: 'acc',         // 'acc' (准确率优先) | 'time' (用时最快)
+  lbPage: 0,
+  lbClearConfirm: false,
   keyAnims: createKeyAnimMap(),
   ripples: [],
   particles: [],
   popups: []
 };
+
+function drawNextWordFromDeck() {
+  if (!game.deck.length || game.deckCursor >= game.deck.length) {
+    game.deck = shuffleCopy(getPack().words);
+    game.deckCursor = 0;
+  }
+  var w = game.deck[game.deckCursor++];
+  /* Avoid exact same word twice in a row on reshuffle */
+  if (game.currentWord && w && w.text === game.currentWord.text && game.deck.length > 1) {
+    w = game.deck[game.deckCursor % game.deck.length];
+    game.deckCursor++;
+  }
+  game.currentWord = w;
+  return w;
+}
 
 export function getTheme() {
   return THEMES[game.themeIndex] || THEMES[1];
@@ -340,8 +435,8 @@ export function getPack() {
 }
 
 export function getCurrentWord() {
-  var pack = getPack();
-  return pack.words[game.wordIndex % pack.words.length];
+  if (!game.currentWord) drawNextWordFromDeck();
+  return game.currentWord;
 }
 
 export function getTargetSequence() {
@@ -377,7 +472,22 @@ export function selectPack(idx) {
   resetRound();
 }
 
+export function openLeaderboard(filter) {
+  game.showLeaderboard = true;
+  game.lbPage = 0;
+  game.lbClearConfirm = false;
+  if (filter) game.lbFilter = filter;
+}
+
+export function closeLeaderboard() {
+  game.showLeaderboard = false;
+  game.lbClearConfirm = false;
+}
+
 export function resetRound() {
+  game.deck = shuffleCopy(getPack().words);
+  game.deckCursor = 0;
+  drawNextWordFromDeck();
   game.wordIndex = 0;
   game.typed = [];
   game.wordResults = [];
@@ -389,13 +499,19 @@ export function resetRound() {
   game.nearKeys = 0;
   game.missKeys = 0;
   game.distSum = 0;
+  game.roundStartMs = 0;
+  game.roundEndMs = 0;
   game.roundComplete = false;
   game.newBest = false;
+  game.lastRank = -1;
   game.wordTransitionTimer = 0;
   game.feedbackText = '';
   game.feedbackKind = 'idle';
   game.shakeTime = 0;
 }
+
+/* Initialize first shuffled deck immediately on module load */
+resetRound();
 
 export function skipWord(audio) {
   if (game.roundComplete) {
@@ -404,27 +520,46 @@ export function skipWord(audio) {
   }
   game.typed = [];
   game.wordTransitionTimer = 0;
-  game.wordIndex = (game.wordIndex + 1) % ROUND_SIZE;
-  game.feedbackText = '已换词 · 继续盲打挑战';
+  drawNextWordFromDeck();
+  game.feedbackText = '已随机换新词 · 继续盲打';
   game.feedbackKind = 'idle';
   if (audio) audio.playKey(KEY_SOUNDS[game.soundIndex].id);
+}
+
+export function getLiveElapsedSec() {
+  if (game.roundStartMs <= 0) return 0;
+  var endMs = game.roundComplete && game.roundEndMs > 0 ? game.roundEndMs : performance.now();
+  return Math.max(0, (endMs - game.roundStartMs) / 1000);
+}
+
+export function getLiveAccuracy() {
+  if (game.totalKeys <= 0) return 100;
+  return Math.round((game.perfectKeys / game.totalKeys) * 100);
 }
 
 export function computeRoundStats() {
   var acc = game.totalKeys > 0 ? Math.round((game.perfectKeys / game.totalKeys) * 100) : 0;
   var avgDist = game.totalKeys > 0 ? (game.distSum / game.totalKeys).toFixed(1) : '0.0';
+  var rawDur = getLiveElapsedSec();
+  var durSec = Number(Math.max(0.1, rawDur).toFixed(1));
+  var kps = rawDur > 0.05 ? Number((game.totalKeys / rawDur).toFixed(1)) : 0;
+
   var grade = 'B';
   var title = '灵魂乱按师';
-  var quote = '对着无字键盘，连说“想你了”都按成了摩斯密码';
-  if (acc >= 92) {
+  var quote = '对着无字键盘，一顿盲敲敲出了专属密码';
+  if (acc >= 92 && kps >= 3.0) {
+    grade = 'S+';
+    title = '极速盲打之神';
+    quote = '又快又准！你的拇指自带激光制导';
+  } else if (acc >= 88) {
     grade = 'S+';
     title = '盲打之神';
-    quote = '闭着眼睛，指尖也记得每一句想说的话';
-  } else if (acc >= 78) {
+    quote = '闭着眼睛，指尖也牢牢记住每一个键位';
+  } else if (acc >= 75) {
     grade = 'S';
     title = '肌肉记忆大师';
-    quote = '不用看字母，你的拇指早已背下整个键盘';
-  } else if (acc >= 58) {
+    quote = '不用看字母，你的拇指早已背下整块键盘';
+  } else if (acc >= 56) {
     grade = 'A';
     title = '输入法老司机';
     quote = '偶有手滑，但核心键位拿捏得死死的';
@@ -433,6 +568,8 @@ export function computeRoundStats() {
     accuracy: acc,
     avgDist: avgDist,
     maxCombo: game.maxCombo,
+    durationSec: durSec,
+    kps: kps,
     grade: grade,
     title: title,
     quote: quote
@@ -475,15 +612,19 @@ export function pressBackspace(rect, app) {
 
 export function pressKey(keyId, rect, app) {
   if (game.roundComplete) return;
-  /* Zero-dropped-keystroke advance: if fast typist taps during brief word transition, immediately switch to next word and register the tap */
   if (game.wordTransitionTimer > 0) {
     game.wordTransitionTimer = 0;
-    game.wordIndex = (game.wordIndex + 1) % ROUND_SIZE;
+    game.wordIndex += 1;
+    drawNextWordFromDeck();
     game.typed = [];
   }
   var targetSeq = getTargetSequence();
   var idx = game.typed.length;
   if (idx >= targetSeq.length) return;
+
+  if (game.roundStartMs === 0) {
+    game.roundStartMs = performance.now();
+  }
 
   var targetId = targetSeq[idx];
   var hit = classifyKeyHit(game.mode, keyId, targetId);
@@ -569,13 +710,26 @@ export function pressKey(keyId, rect, app) {
 
     if (game.wordResults.length >= ROUND_SIZE) {
       game.roundComplete = true;
+      game.roundEndMs = performance.now();
       var stats = computeRoundStats();
       if (app && app.store) {
-        game.newBest = app.store.recordRound(game.mode, game.score, stats.accuracy);
+        var res = app.store.recordRound({
+          mode: game.mode,
+          score: game.score,
+          accuracy: stats.accuracy,
+          avgDist: stats.avgDist,
+          maxCombo: stats.maxCombo,
+          kps: stats.kps,
+          durationSec: stats.durationSec,
+          grade: stats.grade,
+          packLabel: getPack().label
+        });
+        game.newBest = !!(res && res.isNew);
+        game.lastRank = res ? res.rank : -1;
       }
       if (app && app.audio) app.audio.playRoundClear();
     } else {
-      game.wordTransitionTimer = 0.36;
+      game.wordTransitionTimer = 0.34;
       if (app && app.audio) app.audio.playWordClear();
     }
   }
@@ -589,7 +743,8 @@ export function updateGame(dt) {
     game.wordTransitionTimer -= dt;
     if (game.wordTransitionTimer <= 0) {
       game.wordTransitionTimer = 0;
-      game.wordIndex = (game.wordIndex + 1) % ROUND_SIZE;
+      game.wordIndex += 1;
+      drawNextWordFromDeck();
       game.typed = [];
     }
   }
@@ -693,18 +848,17 @@ export function drawWordPromptAndSlots(ctx, cx, topY, cardW, font, compact) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  /* Big Chinese emotional prompt word */
   ctx.fillStyle = theme.textPrimary;
-  drawFittedText(ctx, word.text, cx, topY + (compact ? 28 : 34), cardW - 40, compact ? 48 : 56, 34, font, '800');
+  drawFittedText(ctx, word.text, cx, topY + (compact ? 26 : 32), cardW - 40, compact ? 46 : 54, 32, font, '800');
 
   /* Pinyin / T9 recessed tactile slots (wrap cleanly to 2 rows if > 11 chars) */
   var maxCols = n > 11 ? Math.ceil(n / 2) : n;
   var rows = n > maxCols ? [maxCols, n - maxCols] : [n];
-  var slotGap = 8;
-  var maxRowW = cardW - 40;
-  var slotSize = Math.min(compact ? 48 : 54, Math.floor((maxRowW - slotGap * (maxCols - 1)) / maxCols));
-  var slotH = rows.length === 1 ? Math.min(compact ? 50 : 58, slotSize + 4) : (compact ? 38 : 44);
-  var baseSlotY = rows.length === 1 ? topY + (compact ? 70 : 84) : topY + (compact ? 62 : 72);
+  var slotGap = 7;
+  var maxRowW = cardW - 36;
+  var slotSize = Math.min(compact ? 46 : 52, Math.floor((maxRowW - slotGap * (maxCols - 1)) / maxCols));
+  var slotH = rows.length === 1 ? Math.min(compact ? 48 : 54, slotSize + 4) : (compact ? 36 : 42);
+  var baseSlotY = rows.length === 1 ? topY + (compact ? 66 : 80) : topY + (compact ? 58 : 68);
 
   var idx = 0;
   for (var r = 0; r < rows.length; r++) {
@@ -731,7 +885,7 @@ export function drawWordPromptAndSlots(ctx, cx, topY, cardW, font, compact) {
 
         ctx.fillStyle = typedItem.kind === 'perfect' ? theme.perfect
           : typedItem.kind === 'near' ? theme.near : theme.miss;
-        ctx.font = '800 ' + Math.max(17, Math.floor(slotH * 0.48)) + 'px ' + font;
+        ctx.font = '800 ' + Math.max(16, Math.floor(slotH * 0.48)) + 'px ' + font;
         ctx.fillText(typedItem.pressed.toUpperCase(), sx + slotSize / 2, sy + slotH / 2 + 1);
       } else {
         ctx.fillStyle = isCur ? theme.slotActive : theme.slotEmpty;
@@ -744,10 +898,9 @@ export function drawWordPromptAndSlots(ctx, cx, topY, cardW, font, compact) {
     }
   }
 
-  /* Pinyin / 9-key counter + live feedback */
-  var infoY = rows.length === 1 ? baseSlotY + slotH + (compact ? 22 : 28) : baseSlotY + slotH * 2 + 6 + (compact ? 18 : 22);
+  var infoY = rows.length === 1 ? baseSlotY + slotH + (compact ? 22 : 26) : baseSlotY + slotH * 2 + 6 + (compact ? 18 : 22);
   var modeText = (game.mode === '9' ? '九键 ' : '全拼 ') + n + ' 键位 · ' + game.typed.length + '/' + n;
-  var subText = game.feedbackText ? (modeText + '   |   ' + game.feedbackText) : modeText;
+  var subText = game.feedbackText ? (modeText + '   |   ' + game.feedbackText) : (modeText + '  ·  ' + getPack().label);
   var fbCol = theme.textSecondary;
   if (game.feedbackText) {
     if (game.feedbackKind === 'perfect') fbCol = theme.perfect;
@@ -758,8 +911,7 @@ export function drawWordPromptAndSlots(ctx, cx, topY, cardW, font, compact) {
   drawFittedText(ctx, subText, cx, infoY, cardW - 34, compact ? 21 : 23, 16, font, '600');
 }
 
-/* Strictly aspect-locked proportional real iPhone 26-key & 9-key keyboard layout.
-   Scales uniformly with chassisW (and optional maxChassisH) — never stretches keys! */
+/* Strictly aspect-locked proportional real iPhone 26-key & 9-key keyboard layout */
 export function buildKeyboardLayout(cx, topY, maxChassisW, maxChassisH) {
   var legendH = 44;
   var padX = 10;
@@ -767,12 +919,8 @@ export function buildKeyboardLayout(cx, topY, maxChassisW, maxChassisH) {
   var chassisW = maxChassisW;
 
   if (game.mode === '9') {
-    /* Real iPhone 9-key proportions:
-       Left decorative symbol rail (0.62*kW) + 3 grid keys (3*kW) + Right backspace (0.72*kW) + 4 gaps (4*0.10*kW)
-       Total inner units = 0.62 + 3 + 0.72 + 0.40 = 4.74 * kW
-       Real iOS 9-key cap aspect ratio: kH = kW * 0.58, rowGap = kW * 0.11 */
     var unitsW9 = 4.74;
-    var unitsH9 = 3 * 0.58 + 2 * 0.11; // 1.96 * kW
+    var unitsH9 = 3 * 0.58 + 2 * 0.11;
     var kW9 = (chassisW - padX * 2) / unitsW9;
     if (maxChassisH && (padTop + kW9 * unitsH9 + legendH) > maxChassisH) {
       kW9 = Math.max(84, (maxChassisH - padTop - legendH) / unitsH9);
@@ -801,37 +949,19 @@ export function buildKeyboardLayout(cx, topY, maxChassisW, maxChassisH) {
         h: kH9
       });
     }
-    var railRect = {
-      x: startX9,
-      y: topY + padTop,
-      w: railW,
-      h: gridH9,
-      kind: 'rail'
-    };
-    var bsRect9 = {
-      id: 'backspace',
-      x: gridStartX + kWi9 * 3 + gapX9 * 2 + gapX9,
-      y: topY + padTop,
-      w: bsW9,
-      h: gridH9
-    };
-    var totalH9 = padTop + gridH9 + legendH;
     return {
-      chassis: { x: Math.round(cx - chassisW / 2), y: topY, w: chassisW, h: totalH9 },
+      chassis: { x: Math.round(cx - chassisW / 2), y: topY, w: chassisW, h: padTop + gridH9 + legendH },
       keys: keys9,
-      decorKeys: [railRect],
-      backspace: bsRect9
+      decorKeys: [{ x: startX9, y: topY + padTop, w: railW, h: gridH9, kind: 'rail' }],
+      backspace: { id: 'backspace', x: gridStartX + kWi9 * 3 + gapX9 * 3, y: topY + padTop, w: bsW9, h: gridH9 }
     };
   }
 
-  /* Real iPhone 26-key QWERTY proportions:
-     Row 0 (10 keys): 10*u + 9*(0.17*u) = 11.53*u
-     Real iOS keycap aspect ratio: kH = 1.28 * u (33pt : 42pt), rowGap = 0.28 * u */
   var gapRatioX = 0.17;
   var keyRatioH = 1.28;
   var gapRatioY = 0.28;
-  var unitsW26 = 10 + 9 * gapRatioX;          // 11.53
-  var unitsH26 = 3 * keyRatioH + 2 * gapRatioY; // 4.40
+  var unitsW26 = 10 + 9 * gapRatioX;
+  var unitsH26 = 3 * keyRatioH + 2 * gapRatioY;
 
   var u = (chassisW - padX * 2) / unitsW26;
   if (maxChassisH && (padTop + u * unitsH26 + legendH) > maxChassisH) {
@@ -850,70 +980,30 @@ export function buildKeyboardLayout(cx, topY, maxChassisW, maxChassisH) {
   var row0Right = row0X + row0W;
 
   var keys26 = [];
-  /* Row 0: Q..P (10 keys) */
   for (var c0 = 0; c0 < 10; c0++) {
-    keys26.push({
-      id: QWERTY_ROWS[0][c0],
-      homing: false,
-      x: row0X + c0 * stepX,
-      y: topY + padTop,
-      w: qW,
-      h: qH
-    });
+    keys26.push({ id: QWERTY_ROWS[0][c0], homing: false, x: row0X + c0 * stepX, y: topY + padTop, w: qW, h: qH });
   }
-
-  /* Row 1: A..L (9 keys, exact 0.5-key stagger centered) */
   var row1W = qW * 9 + qGapX * 8;
   var row1X = Math.round(cx - row1W / 2);
   var row1Y = topY + padTop + qH + qGapY;
   for (var c1 = 0; c1 < 9; c1++) {
     var id1 = QWERTY_ROWS[1][c1];
-    keys26.push({
-      id: id1,
-      homing: id1 === 'f' || id1 === 'j',
-      x: row1X + c1 * stepX,
-      y: row1Y,
-      w: qW,
-      h: qH
-    });
+    keys26.push({ id: id1, homing: id1 === 'f' || id1 === 'j', x: row1X + c1 * stepX, y: row1Y, w: qW, h: qH });
   }
-
-  /* Row 2: Z..M (7 keys, exact real iOS alignment: centered directly under S..K!) */
   var row2W = qW * 7 + qGapX * 6;
   var row2X = Math.round(cx - row2W / 2);
   var row2Y = topY + padTop + (qH + qGapY) * 2;
   for (var c2 = 0; c2 < 7; c2++) {
-    keys26.push({
-      id: QWERTY_ROWS[2][c2],
-      homing: false,
-      x: row2X + c2 * stepX,
-      y: row2Y,
-      w: qW,
-      h: qH
-    });
+    keys26.push({ id: QWERTY_ROWS[2][c2], homing: false, x: row2X + c2 * stepX, y: row2Y, w: qW, h: qH });
   }
 
-  /* Left Shift visual landmark (exact real iPhone symmetry) & Right Backspace key */
   var sideGap = Math.max(8, Math.round(qGapX * 1.35));
-  var shiftRect = {
-    x: row0X,
-    y: row2Y,
-    w: Math.max(qW, row2X - sideGap - row0X),
-    h: qH,
-    kind: 'shift'
-  };
+  var shiftRect = { x: row0X, y: row2Y, w: Math.max(qW, row2X - sideGap - row0X), h: qH, kind: 'shift' };
   var bsX = row2X + row2W + sideGap;
-  var bsRect26 = {
-    id: 'backspace',
-    x: bsX,
-    y: row2Y,
-    w: Math.max(qW, row0Right - bsX),
-    h: qH
-  };
+  var bsRect26 = { id: 'backspace', x: bsX, y: row2Y, w: Math.max(qW, row0Right - bsX), h: qH };
 
-  var totalH26 = padTop + qH * 3 + qGapY * 2 + legendH;
   return {
-    chassis: { x: Math.round(cx - chassisW / 2), y: topY, w: chassisW, h: totalH26 },
+    chassis: { x: Math.round(cx - chassisW / 2), y: topY, w: chassisW, h: padTop + qH * 3 + qGapY * 2 + legendH },
     keys: keys26,
     decorKeys: [shiftRect],
     backspace: bsRect26
@@ -961,7 +1051,6 @@ export function drawKeyboard(ctx, layout, font) {
   ctx.save();
   ctx.translate(shakeX, 0);
 
-  /* Keyboard outer tray */
   fillRoundRect(ctx, ch.x, ch.y, ch.w, ch.h, 24);
   ctx.fillStyle = theme.chassisBg;
   ctx.fill();
@@ -969,7 +1058,6 @@ export function drawKeyboard(ctx, layout, font) {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  /* Blank keys */
   for (var i = 0; i < layout.keys.length; i++) {
     var k = layout.keys[i];
     var ka = game.keyAnims[k.id] || { press: 0, flash: 0, flashKind: 'perfect', ghost: 0 };
@@ -978,14 +1066,12 @@ export function drawKeyboard(ctx, layout, font) {
     var ky = k.y + pressY;
     var kw = k.w;
     var kh = k.h - pressY * 0.35;
-    var rad = game.mode === '9' ? 16 : 12;
+    var rad = game.mode === '9' ? 16 : 11;
 
-    /* Shadow */
     fillRoundRect(ctx, kx, k.y + 5, kw, k.h - 2, rad);
     ctx.fillStyle = theme.keyShadow;
     ctx.fill();
 
-    /* Body gradient */
     fillRoundRect(ctx, kx, ky, kw, kh, rad);
     var kg = ctx.createLinearGradient(kx, ky, kx, ky + kh);
     kg.addColorStop(0, theme.keyTop);
@@ -993,7 +1079,6 @@ export function drawKeyboard(ctx, layout, font) {
     ctx.fillStyle = kg;
     ctx.fill();
 
-    /* Press feedback color overlay */
     if (ka.flash > 0.02) {
       var fCol = ka.flashKind === 'perfect' ? theme.perfect
         : ka.flashKind === 'near' ? theme.near : theme.miss;
@@ -1005,14 +1090,12 @@ export function drawKeyboard(ctx, layout, font) {
       ctx.restore();
     }
 
-    /* Subtle top edge sheen */
     fillRoundRect(ctx, kx + 1.5, ky + 1.5, kw - 3, kh * 0.32, Math.max(6, rad - 2));
     ctx.fillStyle = theme.keyHighlight;
     ctx.globalAlpha = theme.id === 'ivory' ? 0.55 : 0.16;
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    /* Border or ghost cue */
     fillRoundRect(ctx, kx, ky, kw, kh, rad);
     if (ka.ghost > 0.05) {
       ctx.strokeStyle = theme.accent;
@@ -1026,7 +1109,6 @@ export function drawKeyboard(ctx, layout, font) {
       ctx.stroke();
     }
 
-    /* Tactile homing bar ONLY on F/J (26-key) or 5 (9-key) */
     if (k.homing) {
       var hw = game.mode === '9' ? 28 : 16;
       fillRoundRect(ctx, kx + kw / 2 - hw / 2, ky + kh / 2 - 2, hw, 4, 2);
@@ -1035,7 +1117,6 @@ export function drawKeyboard(ctx, layout, font) {
     }
   }
 
-  /* Subtle decorative landmark keys (Shift cap on 26-key, left symbol rail on 9-key) for exact real-iPhone alignment */
   if (layout.decorKeys) {
     for (var d = 0; d < layout.decorKeys.length; d++) {
       var dk = layout.decorKeys[d];
@@ -1047,7 +1128,6 @@ export function drawKeyboard(ctx, layout, font) {
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      /* Subtle minimal icon on Shift or rail */
       ctx.save();
       ctx.strokeStyle = theme.textMuted;
       ctx.fillStyle = theme.textMuted;
@@ -1070,7 +1150,7 @@ export function drawKeyboard(ctx, layout, font) {
       } else if (dk.kind === 'rail') {
         for (var dot = -1; dot <= 1; dot++) {
           ctx.beginPath();
-          ctx.arc(dcx, dcy + dot * 26, 3.2, 0, Math.PI * 2);
+          ctx.arc(dcx, dcy + dot * 24, 3.2, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -1078,12 +1158,11 @@ export function drawKeyboard(ctx, layout, font) {
     }
   }
 
-  /* Champagne-gold Backspace key */
   if (layout.backspace) {
     var b = layout.backspace;
     var ba = game.keyAnims.backspace || { press: 0 };
     var bPy = ba.press * 4.5;
-    var bRad = game.mode === '9' ? 18 : 14;
+    var bRad = game.mode === '9' ? 16 : 12;
     fillRoundRect(ctx, b.x, b.y + 5, b.w, b.h - 2, bRad);
     ctx.fillStyle = theme.keyShadow;
     ctx.fill();
@@ -1093,10 +1172,9 @@ export function drawKeyboard(ctx, layout, font) {
     bg.addColorStop(1, theme.bsBot);
     ctx.fillStyle = bg;
     ctx.fill();
-    drawBackspaceIcon(ctx, b.x + b.w / 2, b.y + bPy + b.h / 2, 30, theme.bsIcon);
+    drawBackspaceIcon(ctx, b.x + b.w / 2, b.y + bPy + b.h / 2, 28, theme.bsIcon);
   }
 
-  /* Legend row at chassis bottom */
   var legY = ch.y + ch.h - 20;
   var homingTip = game.mode === '9' ? '5 键中央定位凸起' : 'F/J 定位凸起';
   var items = [
@@ -1105,7 +1183,7 @@ export function drawKeyboard(ctx, layout, font) {
     { color: theme.miss, label: '偏远' },
     { color: null, label: homingTip }
   ];
-  ctx.font = '500 21px ' + font;
+  ctx.font = '500 20px ' + font;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   var widths = [];
@@ -1115,8 +1193,8 @@ export function drawKeyboard(ctx, layout, font) {
     widths.push(tw);
     sumW += tw;
   }
-  var legGap = Math.max(16, (ch.w - 44 - sumW) / (items.length - 1));
-  var curX = ch.x + 22;
+  var legGap = Math.max(14, (ch.w - 40 - sumW) / (items.length - 1));
+  var curX = ch.x + 20;
   for (var j = 0; j < items.length; j++) {
     var it = items[j];
     if (it.color) {
@@ -1139,6 +1217,7 @@ export function drawPillButton(ctx, rect, label, opts, font) {
   var theme = getTheme();
   var active = opts && opts.active;
   var primary = opts && opts.primary;
+  var danger = opts && opts.danger;
   var radius = (opts && opts.radius) || 20;
   var textSize = (opts && opts.fontSize) || 26;
 
@@ -1149,6 +1228,12 @@ export function drawPillButton(ctx, rect, label, opts, font) {
     g.addColorStop(1, theme.ctaBot);
     ctx.fillStyle = g;
     ctx.fill();
+  } else if (danger) {
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+    ctx.fill();
+    ctx.strokeStyle = theme.miss;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
   } else if (active) {
     ctx.fillStyle = theme.pillActiveBg;
     ctx.fill();
@@ -1165,8 +1250,8 @@ export function drawPillButton(ctx, rect, label, opts, font) {
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = primary ? theme.ctaText : active ? theme.pillActiveText : theme.textPrimary;
-  drawFittedText(ctx, label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1, rect.w - 20, textSize, 18, font, primary || active ? '700' : '600');
+  ctx.fillStyle = primary ? theme.ctaText : danger ? theme.miss : active ? theme.pillActiveText : theme.textPrimary;
+  drawFittedText(ctx, label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1, rect.w - 18, textSize, 16, font, primary || active ? '700' : '600');
 }
 
 export function drawEffects(ctx, font) {
@@ -1197,7 +1282,7 @@ export function drawEffects(ctx, font) {
     var pp = game.popups[u];
     ctx.save();
     ctx.globalAlpha = Math.max(0, pp.alpha);
-    ctx.font = '800 30px ' + font;
+    ctx.font = '800 28px ' + font;
     ctx.fillStyle = 'rgba(0,0,0,0.42)';
     ctx.fillText(pp.text, pp.x, pp.y + 2);
     ctx.fillStyle = pp.color;
@@ -1209,12 +1294,12 @@ export function drawEffects(ctx, font) {
 export function drawCompletionCard(ctx, cx, y, width, font, buttonsOut, maxH) {
   var theme = getTheme();
   var stats = computeRoundStats();
-  var cardH = Math.min(maxH || 352, 352);
-  var compact = cardH < 320;
+  var cardH = Math.max(300, Math.min(maxH || 348, 360));
+  var compact = cardH < 326;
   var x = cx - width / 2;
 
   fillRoundRect(ctx, x, y, width, cardH, 24);
-  ctx.fillStyle = theme.id === 'ivory' ? 'rgba(255, 253, 248, 0.98)' : 'rgba(15, 23, 36, 0.97)';
+  ctx.fillStyle = theme.id === 'ivory' ? 'rgba(255, 253, 248, 0.98)' : 'rgba(18, 13, 35, 0.97)';
   ctx.fill();
   ctx.strokeStyle = theme.accent;
   ctx.lineWidth = 2;
@@ -1223,30 +1308,32 @@ export function drawCompletionCard(ctx, cx, y, width, font, buttonsOut, maxH) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  var badgeW = 90, badgeH = compact ? 42 : 48;
-  fillRoundRect(ctx, cx - badgeW / 2, y + (compact ? 14 : 20), badgeW, badgeH, 14);
-  var bg = ctx.createLinearGradient(cx, y + 14, cx, y + 64);
+  var badgeW = 90, badgeH = compact ? 40 : 46;
+  fillRoundRect(ctx, cx - badgeW / 2, y + 14, badgeW, badgeH, 13);
+  var bg = ctx.createLinearGradient(cx, y + 14, cx, y + 60);
   bg.addColorStop(0, theme.ctaTop);
   bg.addColorStop(1, theme.ctaBot);
   ctx.fillStyle = bg;
   ctx.fill();
   ctx.fillStyle = theme.ctaText;
-  ctx.font = '800 ' + (compact ? 28 : 32) + 'px ' + font;
-  ctx.fillText(stats.grade, cx, y + (compact ? 36 : 45));
+  ctx.font = '800 ' + (compact ? 26 : 30) + 'px ' + font;
+  ctx.fillText(stats.grade, cx, y + 14 + badgeH / 2 + 1);
 
+  var rankTag = game.lastRank > 0 ? (' · 个人榜 #' + game.lastRank) : '';
   ctx.fillStyle = theme.textPrimary;
-  drawFittedText(ctx, (game.mode === '9' ? '9键' : '26键') + ' · ' + stats.title + (game.newBest ? ' · 新纪录!' : ''), cx, y + (compact ? 76 : 92), width - 36, compact ? 26 : 30, 20, font, '700');
+  drawFittedText(ctx, (game.mode === '9' ? '9键' : '26键') + ' · ' + stats.title + (game.newBest ? ' · 新纪录!' : rankTag), cx, y + (compact ? 72 : 82), width - 32, compact ? 25 : 28, 19, font, '700');
   ctx.fillStyle = theme.textSecondary;
-  drawFittedText(ctx, stats.quote, cx, y + (compact ? 106 : 126), width - 36, compact ? 20 : 22, 16, font, '500');
+  drawFittedText(ctx, stats.quote, cx, y + (compact ? 100 : 114), width - 32, compact ? 19 : 21, 15, font, '500');
 
-  var tileGap = 12;
-  var tileW = Math.floor((width - 44 - tileGap * 2) / 3);
-  var tileY = y + (compact ? 128 : 152);
+  /* 3 High-impact metrics: 计时用时 | 精准准确率 | 平均手速 */
+  var tileGap = 10;
+  var tileW = Math.floor((width - 40 - tileGap * 2) / 3);
+  var tileY = y + (compact ? 120 : 138);
   var tileH = compact ? 74 : 84;
   var metrics = [
-    { val: stats.accuracy + '%', lbl: '精准命中率', col: theme.perfect },
-    { val: stats.avgDist + ' 键', lbl: '平均偏移', col: theme.near },
-    { val: stats.maxCombo + ' 连击', lbl: '最高连击', col: theme.accent }
+    { val: stats.durationSec.toFixed(1) + 's', lbl: '本轮用时', col: theme.accent },
+    { val: stats.accuracy + '%', lbl: '精准准确率', col: theme.perfect },
+    { val: stats.kps + ' 键/秒', lbl: '平均手速', col: theme.near }
   ];
   var tStart = cx - (tileW * 3 + tileGap * 2) / 2;
   for (var i = 0; i < 3; i++) {
@@ -1255,22 +1342,253 @@ export function drawCompletionCard(ctx, cx, y, width, font, buttonsOut, maxH) {
     ctx.fillStyle = theme.pillBg;
     ctx.fill();
     ctx.fillStyle = metrics[i].col;
-    drawFittedText(ctx, metrics[i].val, tx + tileW / 2, tileY + Math.round(tileH * 0.36), tileW - 12, compact ? 25 : 28, 18, font, '800');
+    drawFittedText(ctx, metrics[i].val, tx + tileW / 2, tileY + Math.round(tileH * 0.36), tileW - 10, compact ? 24 : 26, 17, font, '800');
     ctx.fillStyle = theme.textSecondary;
-    drawFittedText(ctx, metrics[i].lbl, tx + tileW / 2, tileY + Math.round(tileH * 0.74), tileW - 10, compact ? 18 : 20, 15, font, '500');
+    drawFittedText(ctx, metrics[i].lbl, tx + tileW / 2, tileY + Math.round(tileH * 0.74), tileW - 8, compact ? 18 : 19, 14, font, '500');
   }
 
-  var btnH = compact ? 72 : 84;
-  var btnY = y + cardH - btnH - (compact ? 14 : 18);
-  var btnGap = 14;
-  var btnW = Math.floor((width - 44 - btnGap) / 2);
-  var replayRect = { x: x + 22, y: btnY, w: btnW, h: btnH };
-  var switchRect = { x: x + 22 + btnW + btnGap, y: btnY, w: btnW, h: btnH };
-  drawPillButton(ctx, replayRect, '再来一轮', { radius: 18, fontSize: compact ? 23 : 25 }, font);
-  drawPillButton(ctx, switchRect, game.mode === '26' ? '挑战 9 键 →' : '挑战 26 键 →', { primary: true, radius: 18, fontSize: compact ? 23 : 25 }, font);
+  /* 3 action buttons: 再来一轮(新词) | 查看排行榜 | 切9/26键 */
+  var btnH = compact ? 70 : 78;
+  var btnY = y + cardH - btnH - 14;
+  var btnGap = 10;
+  var btnW = Math.floor((width - 40 - btnGap * 2) / 3);
+  var replayRect = { x: x + 20, y: btnY, w: btnW, h: btnH };
+  var boardRect = { x: x + 20 + btnW + btnGap, y: btnY, w: btnW, h: btnH };
+  var switchRect = { x: x + 20 + (btnW + btnGap) * 2, y: btnY, w: btnW, h: btnH };
+  drawPillButton(ctx, replayRect, '换新词再打', { radius: 16, fontSize: compact ? 20 : 22 }, font);
+  drawPillButton(ctx, boardRect, '本地排行榜', { primary: true, radius: 16, fontSize: compact ? 20 : 22 }, font);
+  drawPillButton(ctx, switchRect, game.mode === '26' ? '切 9 键 →' : '切 26 键 →', { radius: 16, fontSize: compact ? 20 : 22 }, font);
 
   if (buttonsOut) {
     buttonsOut.replayRect = replayRect;
+    buttonsOut.boardRect = boardRect;
     buttonsOut.switchRect = switchRect;
   }
+}
+
+/* ---------- In-Canvas Local Personal Leaderboard Overlay (100% Canvas 2D) ---------- */
+
+export function drawLeaderboardOverlay(ctx, app, buttonsOut) {
+  var theme = getTheme();
+  var vw = app.viewW || DESIGN_W;
+  var vh = app.viewH || 1280;
+  var sa = app.regions ? app.regions.safeArea : app.box;
+  var cx = vw / 2;
+
+  /* Dim backdrop covering full design viewport */
+  ctx.save();
+  ctx.fillStyle = theme.id === 'ivory' ? 'rgba(26, 33, 46, 0.56)' : 'rgba(5, 3, 14, 0.78)';
+  ctx.fillRect(-100, -100, vw + 200, vh + 200);
+  ctx.restore();
+
+  var availH = Math.max(580, sa.bottom - sa.top);
+  var panelW = Math.min(vw - 24, 676);
+  var panelH = Math.min(availH - 24, 1080);
+  var px = Math.round(cx - panelW / 2);
+  var py = Math.round(sa.top + (availH - panelH) / 2);
+
+  fillRoundRect(ctx, px, py, panelW, panelH, 28);
+  ctx.fillStyle = theme.id === 'ivory' ? '#FAF7F0' : (theme.id === 'glacier' ? '#0A1C30' : '#140E27');
+  ctx.fill();
+  ctx.strokeStyle = theme.accent;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textBaseline = 'middle';
+
+  /* Header */
+  ctx.textAlign = 'left';
+  ctx.fillStyle = theme.textPrimary;
+  drawFittedText(ctx, '个人本地排行榜', px + 26, py + 42, panelW - 160, 34, 24, app.font, '800');
+  var closeBtn = { x: px + panelW - 118, y: py + 18, w: 94, h: 48 };
+  drawPillButton(ctx, closeBtn, '关闭', { radius: 14, fontSize: 21 }, app.font);
+
+  /* Summary banner */
+  var store = app.store;
+  var allRecs = store ? store.records : [];
+  var bestAcc = store ? store.bestAcc : 0;
+  var bestKps = store ? store.bestKps : 0;
+  var fastestSec = 0;
+  for (var fi = 0; fi < allRecs.length; fi++) {
+    var dsec = allRecs[fi].durationSec || 0;
+    if (dsec > 0 && (fastestSec === 0 || dsec < fastestSec)) fastestSec = dsec;
+  }
+  var sumY = py + 80;
+  fillRoundRect(ctx, px + 22, sumY, panelW - 44, 58, 15);
+  ctx.fillStyle = theme.pillBg;
+  ctx.fill();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = theme.textSecondary;
+  drawFittedText(
+    ctx,
+    '共 ' + allRecs.length + ' 场   ·   最快 ' + (fastestSec > 0 ? fastestSec.toFixed(1) + 's' : '--') + '   ·   最高准率 ' + bestAcc + '%   ·   最快 ' + bestKps + ' 键/秒',
+    cx,
+    sumY + 30,
+    panelW - 60,
+    20,
+    14,
+    app.font,
+    '600'
+  );
+
+  /* Filter + Sort row: 全部 | 26键 | 9键 | 排序切换 */
+  var tabY = sumY + 70;
+  var tabGap = 8;
+  var sortBtnW = 148;
+  var filterAreaW = panelW - 44 - sortBtnW - tabGap;
+  var tabW = Math.floor((filterAreaW - tabGap * 2) / 3);
+  var filterDefs = [
+    { id: 'all', label: '全部' },
+    { id: '26',  label: '26 键' },
+    { id: '9',   label: '9 键' }
+  ];
+  var filterBtns = [];
+  for (var f = 0; f < filterDefs.length; f++) {
+    var fr = { id: filterDefs[f].id, x: px + 22 + f * (tabW + tabGap), y: tabY, w: tabW, h: 50 };
+    drawPillButton(ctx, fr, filterDefs[f].label, { active: game.lbFilter === fr.id, radius: 13, fontSize: 20 }, app.font);
+    filterBtns.push(fr);
+  }
+  var sortBtn = { x: px + panelW - 22 - sortBtnW, y: tabY, w: sortBtnW, h: 50 };
+  drawPillButton(ctx, sortBtn, game.lbSort === 'time' ? '按用时最快' : '按准确率高', { active: true, radius: 13, fontSize: 19 }, app.font);
+
+  /* Ranked list area */
+  var listTop = tabY + 64;
+  var bottomBarH = 74;
+  var pagerH = 44;
+  var listBottom = py + panelH - bottomBarH - pagerH - 22;
+  var listH = Math.max(200, listBottom - listTop);
+  var rowH = 76;
+  var rowGap = 10;
+  var pageSize = Math.max(3, Math.floor((listH + rowGap) / (rowH + rowGap)));
+
+  var filtered = store ? store.getRecords(game.lbFilter, game.lbSort) : [];
+  var totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  if (game.lbPage >= totalPages) game.lbPage = totalPages - 1;
+  if (game.lbPage < 0) game.lbPage = 0;
+
+  if (filtered.length === 0) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = theme.textSecondary;
+    drawFittedText(ctx, '还没有本地记录', cx, listTop + listH * 0.40, panelW - 80, 30, 22, app.font, '700');
+    ctx.fillStyle = theme.textMuted;
+    drawFittedText(ctx, '打完一轮 15 词就会自动记录用时与准确率', cx, listTop + listH * 0.56, panelW - 80, 22, 17, app.font, '500');
+  } else {
+    var startIdx = game.lbPage * pageSize;
+    var slice = filtered.slice(startIdx, startIdx + pageSize);
+    for (var i = 0; i < slice.length; i++) {
+      var rec = slice[i];
+      var rank = startIdx + i + 1;
+      var ry = listTop + i * (rowH + rowGap);
+      var isLatest = store && store.lastRecordId && rec.id === store.lastRecordId;
+
+      fillRoundRect(ctx, px + 22, ry, panelW - 44, rowH, 16);
+      ctx.fillStyle = isLatest ? theme.slotActive : theme.pillBg;
+      ctx.fill();
+      if (isLatest) {
+        ctx.strokeStyle = theme.accent;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+
+      /* Rank badge */
+      var rankColor = rank === 1 ? '#FBBF24' : rank === 2 ? '#CBD5E1' : rank === 3 ? '#F59E0B' : theme.textMuted;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = rankColor;
+      ctx.font = '800 ' + (rank <= 3 ? 28 : 24) + 'px ' + app.font;
+      ctx.fillText('#' + rank, px + 56, ry + rowH / 2 + 1);
+
+      /* Headline: 用时 + 准确率 + 模式 */
+      ctx.textAlign = 'left';
+      ctx.fillStyle = theme.textPrimary;
+      var secTxt = (typeof rec.durationSec === 'number' ? rec.durationSec.toFixed(1) : '0.0') + 's';
+      var topLine = '用时 ' + secTxt + '  ·  准确率 ' + rec.accuracy + '%  ·  ' + (rec.mode === '9' ? '9键' : '26键') + (isLatest ? ' [最新]' : '');
+      drawFittedText(ctx, topLine, px + 94, ry + 26, panelW - 220, 24, 17, app.font, '700');
+
+      /* Sub line: 手速 + 评级 + 词库 */
+      ctx.fillStyle = theme.textSecondary;
+      var subLine = (rec.kps || 0) + ' 键/秒  ·  ' + rec.grade + '级  ·  ' + (rec.maxCombo || 0) + '连击  ·  ' + (rec.packLabel || '随机混抽');
+      drawFittedText(ctx, subLine, px + 94, ry + 54, panelW - 220, 19, 14, app.font, '500');
+
+      /* Right timestamp */
+      ctx.textAlign = 'right';
+      ctx.fillStyle = theme.textMuted;
+      drawFittedText(ctx, rec.dateText || '', px + panelW - 36, ry + rowH / 2 + 1, 118, 18, 14, app.font, '500');
+    }
+  }
+
+  /* Pager row */
+  var pagerY = py + panelH - bottomBarH - pagerH - 14;
+  var prevBtn = null;
+  var nextBtn = null;
+  if (totalPages > 1) {
+    prevBtn = { x: px + 22, y: pagerY, w: 120, h: 42 };
+    nextBtn = { x: px + panelW - 142, y: pagerY, w: 120, h: 42 };
+    drawPillButton(ctx, prevBtn, '← 上一页', { radius: 12, fontSize: 19 }, app.font);
+    drawPillButton(ctx, nextBtn, '下一页 →', { radius: 12, fontSize: 19 }, app.font);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = theme.textSecondary;
+    ctx.font = '600 20px ' + app.font;
+    ctx.fillText((game.lbPage + 1) + ' / ' + totalPages, cx, pagerY + 22);
+  }
+
+  /* Bottom action buttons */
+  var botY = py + panelH - bottomBarH - 8;
+  var clearW = Math.round((panelW - 56) * 0.36);
+  var clearBtn = { x: px + 22, y: botY, w: clearW, h: 66 };
+  var backBtn = { x: px + 22 + clearW + 12, y: botY, w: panelW - 56 - clearW, h: 66 };
+  drawPillButton(ctx, clearBtn, game.lbClearConfirm ? '再点确认清空' : '清空记录', { danger: game.lbClearConfirm, radius: 18, fontSize: 22 }, app.font);
+  drawPillButton(ctx, backBtn, '返回继续盲打', { primary: true, radius: 18, fontSize: 24 }, app.font);
+
+  if (buttonsOut) {
+    buttonsOut.closeBtn = closeBtn;
+    buttonsOut.backBtn = backBtn;
+    buttonsOut.clearBtn = clearBtn;
+    buttonsOut.filterBtns = filterBtns;
+    buttonsOut.sortBtn = sortBtn;
+    buttonsOut.prevBtn = prevBtn;
+    buttonsOut.nextBtn = nextBtn;
+  }
+}
+
+export function handleLeaderboardTap(p, buttons, app) {
+  if (!buttons || !p) return true;
+  if (hitTest(buttons.closeBtn, p) || hitTest(buttons.backBtn, p)) {
+    closeLeaderboard();
+    return true;
+  }
+  if (buttons.filterBtns) {
+    for (var i = 0; i < buttons.filterBtns.length; i++) {
+      if (hitTest(buttons.filterBtns[i], p)) {
+        game.lbFilter = buttons.filterBtns[i].id;
+        game.lbPage = 0;
+        game.lbClearConfirm = false;
+        return true;
+      }
+    }
+  }
+  if (buttons.sortBtn && hitTest(buttons.sortBtn, p)) {
+    game.lbSort = game.lbSort === 'time' ? 'acc' : 'time';
+    game.lbPage = 0;
+    game.lbClearConfirm = false;
+    return true;
+  }
+  if (buttons.prevBtn && hitTest(buttons.prevBtn, p)) {
+    game.lbPage = Math.max(0, game.lbPage - 1);
+    return true;
+  }
+  if (buttons.nextBtn && hitTest(buttons.nextBtn, p)) {
+    game.lbPage += 1;
+    return true;
+  }
+  if (hitTest(buttons.clearBtn, p)) {
+    if (!game.lbClearConfirm) {
+      game.lbClearConfirm = true;
+    } else {
+      if (app && app.store) app.store.clearRecords();
+      game.lbClearConfirm = false;
+      game.lbPage = 0;
+    }
+    return true;
+  }
+  return true;
 }

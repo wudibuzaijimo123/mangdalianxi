@@ -1,17 +1,20 @@
-import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=5';
-import { KEY_SOUNDS } from '../audio-bank.js?v=5';
+import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=6';
+import { KEY_SOUNDS } from '../audio-bank.js?v=6';
 import {
   THEMES,
   WORD_PACKS,
   ROUND_SIZE,
   game,
   getTheme,
+  getLiveElapsedSec,
+  getLiveAccuracy,
   setTheme,
   setSound,
   toggleMode,
   selectPack,
   skipWord,
   resetRound,
+  openLeaderboard,
   pressKey,
   pressBackspace,
   updateGame,
@@ -24,8 +27,10 @@ import {
   drawKeyboard,
   drawPillButton,
   drawEffects,
-  drawCompletionCard
-} from '../blind-keyboard.js?v=5';
+  drawCompletionCard,
+  drawLeaderboardOverlay,
+  handleLeaderboardTap
+} from '../blind-keyboard.js?v=6';
 
 export function prepareScene() {
   return Promise.resolve();
@@ -35,6 +40,7 @@ export function createScene() {
   var app = null;
   var ui = {
     backBtn: null,
+    boardBtn: null,
     modeTopBtn: null,
     packBtns: [],
     soundBtns: [],
@@ -44,7 +50,8 @@ export function createScene() {
     switchModeBtn: null,
     resetBtn: null,
     themeBtns: [],
-    summaryBtns: {}
+    summaryBtns: {},
+    lbBtns: {}
   };
   var topY = 14;
   var promptTopY = 300;
@@ -87,12 +94,13 @@ export function createScene() {
       cardBottom = cardTop + maxCardH;
     }
 
-    ui.backBtn = { x: leftX, y: topY, w: 124, h: navH };
-    ui.modeTopBtn = { x: leftX + cardW - 156, y: topY, w: 156, h: navH };
+    ui.backBtn = { x: leftX, y: topY, w: 120, h: navH };
+    ui.boardBtn = { x: leftX + cardW - 268, y: topY, w: 118, h: navH };
+    ui.modeTopBtn = { x: leftX + cardW - 142, y: topY, w: 142, h: navH };
 
     var packY = topY + navH + gapSm;
-    var pGap = 8;
-    var pW = Math.floor((cardW - pGap * 3) / 4);
+    var pGap = 6;
+    var pW = Math.floor((cardW - pGap * (WORD_PACKS.length - 1)) / WORD_PACKS.length);
     ui.packBtns = [];
     for (var i = 0; i < WORD_PACKS.length; i++) {
       ui.packBtns.push({ index: i, x: leftX + i * (pW + pGap), y: packY, w: pW, h: packH });
@@ -142,6 +150,7 @@ export function createScene() {
     },
     unmount: function () {
       ui.summaryBtns = {};
+      ui.lbBtns = {};
     },
     onLayout: function () {
       computeLayout();
@@ -153,8 +162,17 @@ export function createScene() {
     onPointer: function (type, p) {
       if (type !== 'pointerdown' || !p || !app) return;
 
+      if (game.showLeaderboard) {
+        handleLeaderboardTap(p, ui.lbBtns, app);
+        return;
+      }
+
       if (hitTest(ui.backBtn, p)) {
         if (typeof dy !== 'undefined' && typeof dy.exitDetail === 'function') dy.exitDetail();
+        return;
+      }
+      if (hitTest(ui.boardBtn, p)) {
+        openLeaderboard();
         return;
       }
       if (hitTest(ui.modeTopBtn, p) || hitTest(ui.switchModeBtn, p)) {
@@ -194,6 +212,10 @@ export function createScene() {
           resetRound();
           return;
         }
+        if (hitTest(ui.summaryBtns.boardRect, p)) {
+          openLeaderboard();
+          return;
+        }
         if (hitTest(ui.summaryBtns.switchRect, p)) {
           toggleMode(app.audio);
           resetRound();
@@ -224,19 +246,20 @@ export function createScene() {
       drawFullBleedBackground(ctx, app.canvas.width, app.canvas.height);
       app.applyDesignTransform(ctx);
 
-      drawPillButton(ctx, ui.backBtn, '← 精简页', { radius: 16, fontSize: 21 }, app.font);
-      ctx.textAlign = 'center';
+      drawPillButton(ctx, ui.backBtn, '← 返回', { radius: 16, fontSize: 21 }, app.font);
+      ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = theme.textPrimary;
-      drawFittedText(ctx, '无字盲打 · 完整挑战', cx - 10, topY + ui.backBtn.h / 2, 300, compact ? 28 : 31, 20, app.font, '800');
-      drawPillButton(ctx, ui.modeTopBtn, game.mode === '26' ? '26 键 ⇄ 9 键' : '9 键 ⇄ 26 键', { active: true, radius: 16, fontSize: 20 }, app.font);
+      drawFittedText(ctx, '无字盲打', ui.backBtn.x + ui.backBtn.w + 14, topY + ui.backBtn.h / 2, 165, compact ? 27 : 30, 20, app.font, '800');
+      drawPillButton(ctx, ui.boardBtn, '排行榜', { active: true, radius: 16, fontSize: 20 }, app.font);
+      drawPillButton(ctx, ui.modeTopBtn, game.mode === '26' ? '26键 ⇄ 9键' : '9键 ⇄ 26键', { active: true, radius: 16, fontSize: 19 }, app.font);
 
       for (var i = 0; i < ui.packBtns.length; i++) {
         var pb = ui.packBtns[i];
         drawPillButton(ctx, pb, WORD_PACKS[pb.index].label, {
           active: game.packIndex === pb.index,
           radius: 14,
-          fontSize: compact ? 20 : 22
+          fontSize: compact ? 18 : 20
         }, app.font);
       }
 
@@ -256,18 +279,21 @@ export function createScene() {
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
+      /* Live Timer + Live Accuracy + Round Progress */
       var statY = ui.card.y + 32;
-      var best = app.store ? (game.mode === '9' ? app.store.bestScore9 : app.store.bestScore26) : 0;
+      var sec = getLiveElapsedSec();
+      var acc = getLiveAccuracy();
       ctx.textAlign = 'left';
-      ctx.fillStyle = theme.textPrimary;
-      drawFittedText(ctx, '总分 ' + game.score + '   ·   最高 ' + best, ui.card.x + 18, statY, 370, compact ? 24 : 26, 19, app.font, '700');
+      ctx.fillStyle = theme.accent;
+      drawFittedText(ctx, '用时 ' + sec.toFixed(1) + 's', ui.card.x + 18, statY, 170, compact ? 23 : 25, 18, app.font, '800');
+      ctx.fillStyle = acc >= 85 ? theme.perfect : acc >= 60 ? theme.near : theme.miss;
+      drawFittedText(ctx, '准确率 ' + acc + '%', ui.card.x + 196, statY, 170, compact ? 23 : 25, 18, app.font, '700');
+
       ctx.textAlign = 'right';
       ctx.fillStyle = theme.textSecondary;
-      var accTxt = game.totalKeys > 0 ? ('命中率 ' + Math.round((game.perfectKeys / game.totalKeys) * 100) + '%  ·  ') : '';
-      drawFittedText(ctx, accTxt + game.wordResults.length + ' / ' + ROUND_SIZE + ' 词', ui.card.x + ui.card.w - 18, statY, 270, compact ? 20 : 22, 16, app.font, '600');
+      drawFittedText(ctx, '本轮 ' + game.wordResults.length + ' / ' + ROUND_SIZE + ' 词', ui.card.x + ui.card.w - 18, statY, 190, compact ? 20 : 22, 16, app.font, '600');
 
       drawProgressDashes(ctx, ui.card.x + 18, ui.card.y + 58, ui.card.w - 36);
-
       drawWordPromptAndSlots(ctx, cx, promptTopY, ui.card.w, app.font, compact);
 
       if (game.roundComplete) {
@@ -280,7 +306,7 @@ export function createScene() {
 
       drawPillButton(ctx, ui.skipBtn, '换个词', { radius: 18, fontSize: compact ? 22 : 24 }, app.font);
       drawPillButton(ctx, ui.switchModeBtn, game.mode === '26' ? '切换 9 键 →' : '切换 26 键 →', { primary: true, radius: 18, fontSize: compact ? 23 : 25 }, app.font);
-      drawPillButton(ctx, ui.resetBtn, '重来', { radius: 18, fontSize: compact ? 22 : 24 }, app.font);
+      drawPillButton(ctx, ui.resetBtn, '换新轮', { radius: 18, fontSize: compact ? 22 : 24 }, app.font);
 
       for (var t = 0; t < ui.themeBtns.length; t++) {
         var tb = ui.themeBtns[t];
@@ -292,6 +318,11 @@ export function createScene() {
       }
 
       drawEffects(ctx, app.font);
+
+      if (game.showLeaderboard) {
+        ui.lbBtns = {};
+        drawLeaderboardOverlay(ctx, app, ui.lbBtns);
+      }
     }
   };
 }
