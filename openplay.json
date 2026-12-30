@@ -1,0 +1,6 @@
+{
+  "deviceOrientation": "portrait",
+  "feedOrientation": "portrait",
+  "detailEntry": "scenes/detail.js",
+  "customDetailEntryButton": true
+}

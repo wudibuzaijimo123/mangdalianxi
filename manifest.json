@@ -1,0 +1,16 @@
+{
+  "name": "无字母盲打键盘 · 26键 & 9键",
+  "short_name": "无字母盲打",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0E0A1D",
+  "theme_color": "#0E0A1D",
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

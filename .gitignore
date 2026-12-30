@@ -1,0 +1,5 @@
+.douyin-interact-bridge-cli/
+preview/
+*.tmp.wav
+.DS_Store
+Thumbs.db
