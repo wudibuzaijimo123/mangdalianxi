@@ -1,4 +1,4 @@
-import { pointerToCanvasUV } from './pointer-coordinates.js?v=6';
+import { pointerToCanvasUV } from './pointer-coordinates.js?v=7';
 import {
   DESIGN_W,
   resolveSafeRegions,
@@ -7,10 +7,12 @@ import {
   isPointInteractiveInRegions,
   placeCenteredHitboxInRegions,
   drawFittedText
-} from './safe-layout.js?v=6';
-import { createCloudProgress } from './cloud-progress.js?v=6';
-import { createAudioBank } from './audio-bank.js?v=6';
-import { createScene as createFeedScene } from './scenes/feed.js?v=6';
+} from './safe-layout.js?v=7';
+import { createCloudProgress } from './cloud-progress.js?v=7';
+import { createAudioBank } from './audio-bank.js?v=7';
+import { createPkManager } from './pk-manager.js?v=7';
+import { resetRound, startPkRoundClock, game } from './blind-keyboard.js?v=7';
+import { createScene as createFeedScene } from './scenes/feed.js?v=7';
 
 var canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
@@ -79,6 +81,21 @@ if (typeof dy !== 'undefined' && typeof dy.loadFont === 'function') {
 
 var store = createCloudProgress();
 var audio = createAudioBank();
+var pk = createPkManager({
+  onPrepareMatch: function (seed, packIndex) {
+    game.showLeaderboard = false;
+    var resolved = pk.resolveMyModeForMatch();
+    game.mode = resolved;
+    resetRound(seed, packIndex);
+    refreshLayout();
+  },
+  onMatchStart: function () {
+    startPkRoundClock();
+  },
+  onUpdate: function () {
+    if (currentScene) currentScene.render(ctx);
+  }
+});
 
 var currentSceneName = 'feed';
 var currentScene = null;
@@ -99,6 +116,7 @@ var app = {
   get box() { return box; },
   store: store,
   audio: audio,
+  pk: pk,
   centeredBand: function (yTop, yBottom, gap) {
     return computeCenteredBand(regions, yTop, yBottom, gap, viewW);
   },
@@ -135,7 +153,7 @@ function refreshLayout() {
 
 function preloadDetailModule() {
   if (!detailModulePromise) {
-    detailModulePromise = import('./scenes/detail.js?v=6');
+    detailModulePromise = import('./scenes/detail.js?v=7');
   }
   return detailModulePromise;
 }
@@ -268,11 +286,21 @@ canvas.addEventListener('pointerdown', function (e) {
   }, { passive: true });
 });
 
+/* Auto-join PK room if opened via ?pk=1234 invite link */
+try {
+  var spPk = new URLSearchParams(window.location.search).get('pk');
+  if (spPk && /^\d{4}$/.test(spPk)) {
+    game.showHome = false;
+    pk.joinRoom(spPk);
+  }
+} catch (_) {}
+
 var lastTime = performance.now();
 function loop(now) {
   if (!paused && currentScene) {
     var dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
+    pk.tick(dt);
     currentScene.update(dt);
     currentScene.render(ctx);
   } else {

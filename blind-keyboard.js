@@ -1,5 +1,6 @@
-import { DESIGN_W, drawFittedText } from './safe-layout.js?v=6';
-import { KEY_SOUNDS } from './audio-bank.js?v=6';
+import { DESIGN_W, drawFittedText } from './safe-layout.js?v=7';
+import { KEY_SOUNDS } from './audio-bank.js?v=7';
+import { computePkScore } from './pk-manager.js?v=7';
 
 export const ROUND_SIZE = 15;
 
@@ -271,10 +272,22 @@ export const WORD_PACKS = [
   { id: 'tech',  label: '极速手速', words: POOL_TECH }
 ];
 
-function shuffleCopy(arr) {
+function mulberry32(seed) {
+  var a = (seed >>> 0) || 1;
+  return function () {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleCopy(arr, seed) {
   var a = arr.slice();
+  var rng = seed ? mulberry32(seed) : Math.random;
   for (var i = a.length - 1; i > 0; i--) {
-    var j = Math.floor(Math.random() * (i + 1));
+    var j = Math.floor(rng() * (i + 1));
     var tmp = a[i];
     a[i] = a[j];
     a[j] = tmp;
@@ -400,6 +413,7 @@ export const game = {
   feedbackKind: 'idle',
   shakeTime: 0,
   time: 0,
+  showHome: true,        // Dual-mode start screen: 单机模式 vs 双人实时 PK
   showLeaderboard: false,
   lbFilter: 'all',       // 'all' | '26' | '9'
   lbSort: 'acc',         // 'acc' (准确率优先) | 'time' (用时最快)
@@ -484,9 +498,13 @@ export function closeLeaderboard() {
   game.lbClearConfirm = false;
 }
 
-export function resetRound() {
-  game.deck = shuffleCopy(getPack().words);
+export function resetRound(fixedSeed, fixedPackIndex) {
+  if (typeof fixedPackIndex === 'number') {
+    game.packIndex = ((fixedPackIndex % WORD_PACKS.length) + WORD_PACKS.length) % WORD_PACKS.length;
+  }
+  game.deck = shuffleCopy(getPack().words, fixedSeed || 0);
   game.deckCursor = 0;
+  game.currentWord = null;
   drawNextWordFromDeck();
   game.wordIndex = 0;
   game.typed = [];
@@ -508,6 +526,12 @@ export function resetRound() {
   game.feedbackText = '';
   game.feedbackKind = 'idle';
   game.shakeTime = 0;
+}
+
+export function startPkRoundClock() {
+  if (game.roundStartMs === 0) {
+    game.roundStartMs = performance.now();
+  }
 }
 
 /* Initialize first shuffled deck immediately on module load */
@@ -564,12 +588,17 @@ export function computeRoundStats() {
     title = '输入法老司机';
     quote = '偶有手滑，但核心键位拿捏得死死的';
   }
+  var pkScoreInfo = computePkScore(acc, kps);
+
   return {
     accuracy: acc,
     avgDist: avgDist,
     maxCombo: game.maxCombo,
     durationSec: durSec,
     kps: kps,
+    pkScore: pkScoreInfo.total,
+    accScore: pkScoreInfo.accScore,
+    speedBonus: pkScoreInfo.speedBonus,
     grade: grade,
     title: title,
     quote: quote
@@ -690,6 +719,9 @@ export function pressKey(keyId, rect, app) {
     });
   }
 
+  /* Live sync PK progress on keystrokes (every 2 keys or word end) */
+  var inPkPlaying = app && app.pk && app.pk.state.active && app.pk.state.phase === 'playing';
+
   /* Word finished? */
   if (game.typed.length >= targetSeq.length) {
     var hasMiss = false;
@@ -715,23 +747,57 @@ export function pressKey(keyId, rect, app) {
       if (app && app.store) {
         var res = app.store.recordRound({
           mode: game.mode,
-          score: game.score,
+          score: stats.pkScore,
           accuracy: stats.accuracy,
           avgDist: stats.avgDist,
           maxCombo: stats.maxCombo,
           kps: stats.kps,
           durationSec: stats.durationSec,
           grade: stats.grade,
-          packLabel: getPack().label
+          packLabel: inPkPlaying ? '双人PK' : getPack().label
         });
         game.newBest = !!(res && res.isNew);
         game.lastRank = res ? res.rank : -1;
       }
+      if (inPkPlaying) {
+        app.pk.finishMyRound({
+          wordsDone: ROUND_SIZE,
+          accuracy: stats.accuracy,
+          durationSec: stats.durationSec,
+          kps: stats.kps,
+          pkScore: stats.pkScore,
+          mode: game.mode,
+          finished: true
+        });
+      }
       if (app && app.audio) app.audio.playRoundClear();
     } else {
       game.wordTransitionTimer = 0.34;
+      if (inPkPlaying) {
+        var mid = computeRoundStats();
+        app.pk.updateMyProgress({
+          wordsDone: game.wordResults.length,
+          accuracy: mid.accuracy,
+          durationSec: mid.durationSec,
+          kps: mid.kps,
+          pkScore: mid.pkScore,
+          mode: game.mode,
+          finished: false
+        });
+      }
       if (app && app.audio) app.audio.playWordClear();
     }
+  } else if (inPkPlaying && (game.totalKeys % 2 === 0)) {
+    var live = computeRoundStats();
+    app.pk.updateMyProgress({
+      wordsDone: game.wordResults.length,
+      accuracy: live.accuracy,
+      durationSec: live.durationSec,
+      kps: live.kps,
+      pkScore: live.pkScore,
+      mode: game.mode,
+      finished: false
+    });
   }
 }
 

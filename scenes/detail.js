@@ -1,5 +1,5 @@
-import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=6';
-import { KEY_SOUNDS } from '../audio-bank.js?v=6';
+import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=7';
+import { KEY_SOUNDS } from '../audio-bank.js?v=7';
 import {
   THEMES,
   WORD_PACKS,
@@ -30,7 +30,8 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=6';
+} from '../blind-keyboard.js?v=7';
+import { drawPkOverlay, handlePkTap } from '../pk-ui.js?v=7';
 
 export function prepareScene() {
   return Promise.resolve();
@@ -51,7 +52,8 @@ export function createScene() {
     resetBtn: null,
     themeBtns: [],
     summaryBtns: {},
-    lbBtns: {}
+    lbBtns: {},
+    pkBtns: {}
   };
   var topY = 14;
   var promptTopY = 300;
@@ -164,6 +166,13 @@ export function createScene() {
 
       if (game.showLeaderboard) {
         handleLeaderboardTap(p, ui.lbBtns, app);
+        return;
+      }
+      if (app.pk && app.pk.state.active && app.pk.state.phase !== 'playing') {
+        handlePkTap(p, ui.pkBtns, app, function () {
+          toggleMode(app.audio);
+          computeLayout();
+        });
         return;
       }
 
@@ -319,6 +328,10 @@ export function createScene() {
 
       drawEffects(ctx, app.font);
 
+      if (app.pk && app.pk.state.active && app.pk.state.phase !== 'playing') {
+        ui.pkBtns = {};
+        drawPkOverlay(ctx, app, ui.pkBtns);
+      }
       if (game.showLeaderboard) {
         ui.lbBtns = {};
         drawLeaderboardOverlay(ctx, app, ui.lbBtns);

@@ -1,5 +1,5 @@
-import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=6';
-import { KEY_SOUNDS } from '../audio-bank.js?v=6';
+import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=7';
+import { KEY_SOUNDS } from '../audio-bank.js?v=7';
 import {
   THEMES,
   ROUND_SIZE,
@@ -28,12 +28,15 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=6';
+} from '../blind-keyboard.js?v=7';
+import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=7';
 
 export function createScene() {
   var app = null;
   var ui = {
     card: null,
+    homeBtn: null,
+    pkBtn: null,
     boardBtn: null,
     soundBtn: null,
     modeTopBtn: null,
@@ -43,7 +46,9 @@ export function createScene() {
     themeBtns: [],
     detailBtn: null,
     summaryBtns: {},
-    lbBtns: {}
+    lbBtns: {},
+    pkBtns: {},
+    homeBtns: {}
   };
   var headerY = 20;
   var promptTopY = 170;
@@ -88,7 +93,9 @@ export function createScene() {
       ctaY = cardBottom + gap;
     }
 
-    ui.boardBtn = { x: cardX + cardW - 134, y: headerY + 2, w: 130, h: headerH - 8 };
+    ui.homeBtn = { x: cardX + 2, y: headerY + 2, w: 108, h: headerH - 8 };
+    ui.pkBtn = { x: cardX + cardW - 260, y: headerY + 2, w: 128, h: headerH - 8 };
+    ui.boardBtn = { x: cardX + cardW - 124, y: headerY + 2, w: 122, h: headerH - 8 };
     ui.card = { x: cardX, y: cardTop, w: cardW, h: cardBottom - cardTop };
     ui.detailBtn = { x: innerLeft, y: ctaY, w: innerW, h: ctaH };
 
@@ -149,6 +156,33 @@ export function createScene() {
         return;
       }
 
+      if (game.showHome) {
+        handleHomeModeTap(p, ui.homeBtns, app);
+        return;
+      }
+
+      if (app.pk && app.pk.state.active && app.pk.state.phase !== 'playing') {
+        handlePkTap(p, ui.pkBtns, app, function () {
+          toggleMode(app.audio);
+          computeLayout();
+        });
+        return;
+      }
+
+      if (app.pk && app.pk.state.active && hitTest(ui.pkBtns.exitPkBarBtn, p)) {
+        app.pk.leavePk();
+        return;
+      }
+
+      if (hitTest(ui.homeBtn, p)) {
+        if (app.pk && app.pk.state.active) app.pk.leavePk();
+        game.showHome = true;
+        return;
+      }
+      if (hitTest(ui.pkBtn, p)) {
+        if (app.pk) app.pk.openEntry();
+        return;
+      }
       if (hitTest(ui.boardBtn, p)) {
         openLeaderboard();
         return;
@@ -158,11 +192,13 @@ export function createScene() {
         return;
       }
       if (hitTest(ui.modeTopBtn, p) || hitTest(ui.switchModeBtn, p)) {
+        if (app.pk && app.pk.state.active && app.pk.state.phase === 'playing') return;
         toggleMode(app.audio);
         computeLayout();
         return;
       }
       if (hitTest(ui.skipBtn, p)) {
+        if (app.pk && app.pk.state.active && app.pk.state.phase === 'playing') return;
         skipWord(app.audio);
         return;
       }
@@ -219,11 +255,14 @@ export function createScene() {
       drawFullBleedBackground(ctx, app.canvas.width, app.canvas.height);
       app.applyDesignTransform(ctx);
 
-      /* Top brand title + Local Leaderboard pill */
+      /* Top bar: ← 模式 | 标题 | 双人 PK | 排行榜 */
       ctx.textBaseline = 'middle';
+      var inLivePk = app.pk && app.pk.state.active && app.pk.state.phase === 'playing';
+      drawPillButton(ctx, ui.homeBtn, '← 模式', { radius: 14, fontSize: 19 }, app.font);
       ctx.textAlign = 'left';
       ctx.fillStyle = theme.textPrimary;
-      drawFittedText(ctx, '无字母盲打键盘', ui.card.x + 8, headerY + (compact ? 21 : 24), 350, compact ? 32 : 35, 24, app.font, '800');
+      drawFittedText(ctx, inLivePk ? ('PK 房' + app.pk.state.roomCode) : '单机盲打', ui.homeBtn.x + ui.homeBtn.w + 12, headerY + (compact ? 21 : 24), 210, compact ? 26 : 29, 19, app.font, '800');
+      drawPillButton(ctx, ui.pkBtn, inLivePk ? 'PK中' : '双人 PK', { primary: true, radius: 14, fontSize: 20 }, app.font);
       drawPillButton(ctx, ui.boardBtn, '排行榜', { active: true, radius: 14, fontSize: 20 }, app.font);
 
       /* Full-screen frosted studio container */
@@ -254,9 +293,19 @@ export function createScene() {
       drawPillButton(ctx, ui.modeTopBtn, (game.mode === '26' ? '26 键 ⇄' : '9 键 ⇄'), { active: true, radius: 14, fontSize: 20 }, app.font);
 
       drawProgressDashes(ctx, ui.card.x + 18, ui.card.y + 72, ui.card.w - 36);
-      drawWordPromptAndSlots(ctx, cx, promptTopY, ui.card.w, app.font, compact);
 
-      if (game.roundComplete) {
+      /* Live VS Dual-Progress Bar when inside an active PK match */
+      var pkActivePlaying = app.pk && app.pk.state.active && app.pk.state.phase === 'playing';
+      ui.pkBtns = {};
+      var effectivePromptY = promptTopY;
+      if (pkActivePlaying) {
+        var barH = drawPkLiveBar(ctx, ui.card.x + 14, ui.card.y + 86, ui.card.w - 28, app, ui.pkBtns);
+        var minPromptTop = ui.card.y + 86 + barH + 10;
+        if (effectivePromptY < minPromptTop) effectivePromptY = minPromptTop;
+      }
+      drawWordPromptAndSlots(ctx, cx, effectivePromptY, ui.card.w, app.font, compact || pkActivePlaying);
+
+      if (game.roundComplete && !(app.pk && app.pk.state.active)) {
         ui.summaryBtns = {};
         drawCompletionCard(ctx, cx, ui.keyboard.chassis.y, ui.keyboard.chassis.w, app.font, ui.summaryBtns, ui.keyboard.chassis.h);
       } else {
@@ -264,8 +313,8 @@ export function createScene() {
         drawKeyboard(ctx, ui.keyboard, app.font);
       }
 
-      drawPillButton(ctx, ui.skipBtn, '换个词', { radius: 18, fontSize: compact ? 24 : 26 }, app.font);
-      drawPillButton(ctx, ui.switchModeBtn, game.mode === '26' ? '切换 9 键 →' : '切换 26 键 →', { radius: 18, fontSize: compact ? 24 : 26 }, app.font);
+      drawPillButton(ctx, ui.skipBtn, pkActivePlaying ? 'PK同题中' : '换个词', { radius: 18, fontSize: compact ? 23 : 25 }, app.font);
+      drawPillButton(ctx, ui.switchModeBtn, pkActivePlaying ? ('锁定 ' + (game.mode === '9' ? '9 键' : '26 键') + ' PK') : (game.mode === '26' ? '切换 9 键 →' : '切换 26 键 →'), { radius: 18, fontSize: compact ? 23 : 25 }, app.font);
 
       for (var t = 0; t < ui.themeBtns.length; t++) {
         var tb = ui.themeBtns[t];
@@ -280,6 +329,14 @@ export function createScene() {
 
       drawEffects(ctx, app.font);
 
+      if (app.pk && app.pk.state.active && app.pk.state.phase !== 'playing') {
+        ui.pkBtns = {};
+        drawPkOverlay(ctx, app, ui.pkBtns);
+      }
+      if (game.showHome && !(app.pk && app.pk.state.active)) {
+        ui.homeBtns = {};
+        drawHomeModeOverlay(ctx, app, ui.homeBtns);
+      }
       if (game.showLeaderboard) {
         ui.lbBtns = {};
         drawLeaderboardOverlay(ctx, app, ui.lbBtns);
