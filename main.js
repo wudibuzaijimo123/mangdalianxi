@@ -1,7 +1,6 @@
 import { pointerToCanvasUV } from './pointer-coordinates.js';
 import {
   DESIGN_W,
-  DESIGN_H,
   resolveSafeRegions,
   computeCenteredBand,
   computeSafeBox,
@@ -21,16 +20,40 @@ var dpr = 1;
 var scale = 1;
 var ox = 0;
 var oy = 0;
+var viewW = DESIGN_W;
+var viewH = 1280;
+
+function getViewportCSS() {
+  var vv = window.visualViewport;
+  var w = Math.max(240, Math.round((vv && vv.width) || window.innerWidth || 390));
+  var h = Math.max(360, Math.round((vv && vv.height) || window.innerHeight || 844));
+  return { w: w, h: h };
+}
 
 function applyCanvasSize() {
+  var vp = getViewportCSS();
   dpr = Math.min(window.devicePixelRatio || 1, 3);
-  var nextW = Math.max(1, Math.round(window.innerWidth * dpr));
-  var nextH = Math.max(1, Math.round(window.innerHeight * dpr));
+  var nextW = Math.max(1, Math.round(vp.w * dpr));
+  var nextH = Math.max(1, Math.round(vp.h * dpr));
   if (canvas.width !== nextW) canvas.width = nextW;
   if (canvas.height !== nextH) canvas.height = nextH;
-  scale = Math.min(canvas.width / DESIGN_W, canvas.height / DESIGN_H);
-  ox = (canvas.width - DESIGN_W * scale) / 2;
-  oy = (canvas.height - DESIGN_H * scale) / 2;
+
+  var aspect = vp.h / vp.w;
+  if (aspect >= 1.28) {
+    /* Portrait mobile / narrow window: ALWAYS fill 100% width with viewW = 720 so keys are maximally wide! */
+    viewW = DESIGN_W;
+    viewH = Math.round(DESIGN_W * aspect);
+    scale = canvas.width / viewW;
+    ox = 0;
+    oy = (canvas.height - viewH * scale) / 2;
+  } else {
+    /* Landscape desktop / tablet / wide window: center sleek portrait board at full height */
+    viewW = DESIGN_W;
+    viewH = 1220;
+    scale = Math.min(canvas.width / viewW, canvas.height / viewH);
+    ox = (canvas.width - viewW * scale) / 2;
+    oy = (canvas.height - viewH * scale) / 2;
+  }
 }
 
 function toDesign(x, y) {
@@ -64,24 +87,26 @@ var detailModulePromise = null;
 var detailScene = null;
 var paused = false;
 var lastSnapshot = null;
-var regions = resolveSafeRegions(null, 'feed', toDesign);
+var regions = resolveSafeRegions(null, 'feed', toDesign, viewW, viewH);
 var box = computeSafeBox(regions);
 
 var app = {
   canvas: canvas,
+  get viewW() { return viewW; },
+  get viewH() { return viewH; },
   get font() { return fontFamily; },
   get regions() { return regions; },
   get box() { return box; },
   store: store,
   audio: audio,
   centeredBand: function (yTop, yBottom, gap) {
-    return computeCenteredBand(regions, yTop, yBottom, gap);
+    return computeCenteredBand(regions, yTop, yBottom, gap, viewW);
   },
   isPointInteractive: function (point, gap) {
     return isPointInteractiveInRegions(regions, point, gap);
   },
   placeCenteredHitbox: function (opts) {
-    return placeCenteredHitboxInRegions(regions, opts);
+    return placeCenteredHitboxInRegions(regions, opts, viewW);
   },
   drawFittedText: function (c, text, x, y, maxW, baseSize, minSize, weight) {
     return drawFittedText(c, text, x, y, maxW, baseSize, minSize, fontFamily, weight);
@@ -98,10 +123,13 @@ var app = {
 
 function refreshLayout() {
   applyCanvasSize();
-  regions = resolveSafeRegions(lastSnapshot, currentSceneName, toDesign);
+  regions = resolveSafeRegions(lastSnapshot, currentSceneName, toDesign, viewW, viewH);
   box = computeSafeBox(regions);
   if (currentScene && typeof currentScene.onLayout === 'function') {
     currentScene.onLayout();
+  }
+  if (currentScene) {
+    currentScene.render(ctx);
   }
 }
 
@@ -124,6 +152,7 @@ function mountScene(targetName) {
         currentScene = detailScene;
         refreshLayout();
         currentScene.mount(app);
+        currentScene.render(ctx);
       });
     });
     return;
@@ -133,6 +162,7 @@ function mountScene(targetName) {
   currentScene = feedScene;
   refreshLayout();
   currentScene.mount(app);
+  currentScene.render(ctx);
 }
 
 var ready = (typeof dy !== 'undefined' && typeof dy.deferFeedReady === 'function')
@@ -169,9 +199,18 @@ if (typeof dy !== 'undefined' && typeof dy.onLifecycleChange === 'function') {
 store.start();
 
 window.addEventListener('resize', refreshLayout);
+window.addEventListener('orientationchange', function () {
+  setTimeout(refreshLayout, 80);
+});
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', refreshLayout);
+}
 document.addEventListener('visibilitychange', function () {
   paused = document.hidden;
-  if (!paused) lastTime = performance.now();
+  if (!paused) {
+    lastTime = performance.now();
+    refreshLayout();
+  }
 });
 
 /* Zero-latency multi-thumb touchstart for iOS/Android rapid blind-typing (supports two-thumb rollover) */
@@ -203,13 +242,11 @@ canvas.addEventListener('touchmove', function (e) {
 }, { passive: false });
 
 canvas.addEventListener('pointerdown', function (e) {
-  /* Deduplicate synthesized touch pointerdown when touchstart already fired */
   if (e.pointerType === 'touch' && performance.now() - lastTouchHandledAt < 500) return;
   audio.unlock();
   var p = pointerToDesign(e);
   if (currentScene && typeof currentScene.onPointer === 'function') {
     currentScene.onPointer('pointerdown', p, e);
-    /* Immediate synchronous paint on key press to minimize input-to-photon latency */
     currentScene.render(ctx);
   }
 }, { passive: true });

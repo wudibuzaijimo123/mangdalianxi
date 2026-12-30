@@ -683,7 +683,7 @@ export function drawProgressDashes(ctx, x, y, w) {
   }
 }
 
-export function drawWordPromptAndSlots(ctx, cx, topY, cardW, font) {
+export function drawWordPromptAndSlots(ctx, cx, topY, cardW, font, compact) {
   var theme = getTheme();
   var word = getCurrentWord();
   var seq = getTargetSequence();
@@ -694,29 +694,29 @@ export function drawWordPromptAndSlots(ctx, cx, topY, cardW, font) {
 
   /* Big Chinese emotional prompt word */
   ctx.fillStyle = theme.textPrimary;
-  drawFittedText(ctx, word.text, cx, topY + 34, cardW - 40, 56, 36, font, '800');
+  drawFittedText(ctx, word.text, cx, topY + (compact ? 28 : 34), cardW - 40, compact ? 48 : 56, 34, font, '800');
 
   /* Pinyin / T9 recessed tactile slots (wrap cleanly to 2 rows if > 11 chars) */
   var maxCols = n > 11 ? Math.ceil(n / 2) : n;
   var rows = n > maxCols ? [maxCols, n - maxCols] : [n];
   var slotGap = 8;
-  var maxRowW = cardW - 44;
-  var slotSize = Math.min(54, Math.floor((maxRowW - slotGap * (maxCols - 1)) / maxCols));
-  var slotH = rows.length === 1 ? Math.min(58, slotSize + 4) : 44;
-  var baseSlotY = rows.length === 1 ? topY + 86 : topY + 74;
+  var maxRowW = cardW - 40;
+  var slotSize = Math.min(compact ? 48 : 54, Math.floor((maxRowW - slotGap * (maxCols - 1)) / maxCols));
+  var slotH = rows.length === 1 ? Math.min(compact ? 50 : 58, slotSize + 4) : (compact ? 38 : 44);
+  var baseSlotY = rows.length === 1 ? topY + (compact ? 70 : 84) : topY + (compact ? 62 : 72);
 
   var idx = 0;
   for (var r = 0; r < rows.length; r++) {
     var count = rows[r];
     var rw = count * slotSize + (count - 1) * slotGap;
     var sx0 = cx - rw / 2;
-    var sy = baseSlotY + r * (slotH + 8);
+    var sy = baseSlotY + r * (slotH + 6);
     for (var c = 0; c < count; c++) {
       var sx = sx0 + c * (slotSize + slotGap);
       var typedItem = game.typed[idx];
       var isCur = !game.roundComplete && idx === game.typed.length;
 
-      fillRoundRect(ctx, sx, sy, slotSize, slotH, 11);
+      fillRoundRect(ctx, sx, sy, slotSize, slotH, 10);
       if (typedItem) {
         ctx.fillStyle = typedItem.kind === 'perfect' ? theme.perfect
           : typedItem.kind === 'near' ? theme.near : theme.miss;
@@ -730,7 +730,7 @@ export function drawWordPromptAndSlots(ctx, cx, topY, cardW, font) {
 
         ctx.fillStyle = typedItem.kind === 'perfect' ? theme.perfect
           : typedItem.kind === 'near' ? theme.near : theme.miss;
-        ctx.font = '800 ' + Math.max(18, Math.floor(slotH * 0.48)) + 'px ' + font;
+        ctx.font = '800 ' + Math.max(17, Math.floor(slotH * 0.48)) + 'px ' + font;
         ctx.fillText(typedItem.pressed.toUpperCase(), sx + slotSize / 2, sy + slotH / 2 + 1);
       } else {
         ctx.fillStyle = isCur ? theme.slotActive : theme.slotEmpty;
@@ -744,7 +744,7 @@ export function drawWordPromptAndSlots(ctx, cx, topY, cardW, font) {
   }
 
   /* Pinyin / 9-key counter + live feedback */
-  var infoY = rows.length === 1 ? topY + 172 : topY + 188;
+  var infoY = rows.length === 1 ? baseSlotY + slotH + (compact ? 22 : 28) : baseSlotY + slotH * 2 + 6 + (compact ? 18 : 22);
   var modeText = (game.mode === '9' ? '九键 ' : '全拼 ') + n + ' 键位 · ' + game.typed.length + '/' + n;
   var subText = game.feedbackText ? (modeText + '   |   ' + game.feedbackText) : modeText;
   var fbCol = theme.textSecondary;
@@ -754,26 +754,26 @@ export function drawWordPromptAndSlots(ctx, cx, topY, cardW, font) {
     else if (game.feedbackKind === 'miss') fbCol = theme.miss;
   }
   ctx.fillStyle = fbCol;
-  drawFittedText(ctx, subText, cx, infoY, cardW - 36, 23, 17, font, '600');
+  drawFittedText(ctx, subText, cx, infoY, cardW - 34, compact ? 21 : 23, 16, font, '600');
 }
 
-/* Build 26-key OR 9-key blank keyboard hitbox layout */
-export function buildKeyboardLayout(cx, topY, chassisW) {
-  var padX = 14;
-  var padTop = 14;
+/* Build 26-key OR 9-key blank keyboard hitbox layout with adaptive keyHeight */
+export function buildKeyboardLayout(cx, topY, chassisW, customKeyH) {
+  var padX = 12;
+  var padTop = 12;
   var innerW = chassisW - padX * 2;
   var keys = [];
   var bsRect = null;
   var totalH = 0;
+  var legendH = 46;
 
   if (game.mode === '9') {
-    /* 3x3 large blank tactile grid on left + tall champagne-gold Backspace on right */
     var gapX = 12;
-    var gapY = 12;
+    var gapY = 10;
     var bsW = Math.round(innerW * 0.22);
     var gridW = innerW - bsW - gapX;
     var kW = Math.floor((gridW - gapX * 2) / 3);
-    var kH = 92;
+    var kH = customKeyH || 92;
     var actualGridW = kW * 3 + gapX * 2;
     var startX = Math.round(cx - (actualGridW + gapX + bsW) / 2);
 
@@ -795,17 +795,15 @@ export function buildKeyboardLayout(cx, topY, chassisW) {
       w: bsW,
       h: kH * 3 + gapY * 2
     };
-    totalH = padTop + kH * 3 + gapY * 2 + 52;
+    totalH = padTop + kH * 3 + gapY * 2 + legendH;
   } else {
-    /* Authentic 26-key QWERTY blank keyboard: Row 1 (10), Row 2 (9), Row 3 (7 + gold Backspace) */
     var qGapX = 6;
-    var qGapY = 10;
+    var qGapY = 9;
     var qW = Math.floor((innerW - qGapX * 9) / 10);
-    var qH = 94;
+    var qH = customKeyH || 94;
     var row0W = qW * 10 + qGapX * 9;
     var row0X = Math.round(cx - row0W / 2);
 
-    /* Row 0: Q..P */
     for (var c0 = 0; c0 < 10; c0++) {
       keys.push({
         id: QWERTY_ROWS[0][c0],
@@ -816,7 +814,6 @@ export function buildKeyboardLayout(cx, topY, chassisW) {
         h: qH
       });
     }
-    /* Row 1: A..L (centered with F & J homing bumps) */
     var row1W = qW * 9 + qGapX * 8;
     var row1X = Math.round(cx - row1W / 2);
     for (var c1 = 0; c1 < 9; c1++) {
@@ -830,7 +827,6 @@ export function buildKeyboardLayout(cx, topY, chassisW) {
         h: qH
       });
     }
-    /* Row 2: Z..M + wide gold Backspace on right */
     var row2Y = topY + padTop + (qH + qGapY) * 2;
     var bsGap = 8;
     var row2LeftX = row1X;
@@ -850,10 +846,10 @@ export function buildKeyboardLayout(cx, topY, chassisW) {
       id: 'backspace',
       x: afterM,
       y: row2Y,
-      w: Math.max(92, row0Right - afterM),
+      w: Math.max(90, row0Right - afterM),
       h: qH
     };
-    totalH = padTop + qH * 3 + qGapY * 2 + 52;
+    totalH = padTop + qH * 3 + qGapY * 2 + legendH;
   }
 
   return {
@@ -1106,13 +1102,14 @@ export function drawEffects(ctx, font) {
   }
 }
 
-export function drawCompletionCard(ctx, cx, y, width, font, buttonsOut) {
+export function drawCompletionCard(ctx, cx, y, width, font, buttonsOut, maxH) {
   var theme = getTheme();
   var stats = computeRoundStats();
-  var cardH = 352;
+  var cardH = Math.min(maxH || 352, 352);
+  var compact = cardH < 320;
   var x = cx - width / 2;
 
-  fillRoundRect(ctx, x, y, width, cardH, 26);
+  fillRoundRect(ctx, x, y, width, cardH, 24);
   ctx.fillStyle = theme.id === 'ivory' ? 'rgba(255, 253, 248, 0.98)' : 'rgba(15, 23, 36, 0.97)';
   ctx.fill();
   ctx.strokeStyle = theme.accent;
@@ -1122,26 +1119,26 @@ export function drawCompletionCard(ctx, cx, y, width, font, buttonsOut) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  var badgeW = 94, badgeH = 48;
-  fillRoundRect(ctx, cx - badgeW / 2, y + 20, badgeW, badgeH, 14);
-  var bg = ctx.createLinearGradient(cx, y + 20, cx, y + 68);
+  var badgeW = 90, badgeH = compact ? 42 : 48;
+  fillRoundRect(ctx, cx - badgeW / 2, y + (compact ? 14 : 20), badgeW, badgeH, 14);
+  var bg = ctx.createLinearGradient(cx, y + 14, cx, y + 64);
   bg.addColorStop(0, theme.ctaTop);
   bg.addColorStop(1, theme.ctaBot);
   ctx.fillStyle = bg;
   ctx.fill();
   ctx.fillStyle = theme.ctaText;
-  ctx.font = '800 32px ' + font;
-  ctx.fillText(stats.grade, cx, y + 45);
+  ctx.font = '800 ' + (compact ? 28 : 32) + 'px ' + font;
+  ctx.fillText(stats.grade, cx, y + (compact ? 36 : 45));
 
   ctx.fillStyle = theme.textPrimary;
-  drawFittedText(ctx, (game.mode === '9' ? '9键' : '26键') + ' · ' + stats.title + (game.newBest ? ' · 新纪录!' : ''), cx, y + 92, width - 36, 30, 21, font, '700');
+  drawFittedText(ctx, (game.mode === '9' ? '9键' : '26键') + ' · ' + stats.title + (game.newBest ? ' · 新纪录!' : ''), cx, y + (compact ? 76 : 92), width - 36, compact ? 26 : 30, 20, font, '700');
   ctx.fillStyle = theme.textSecondary;
-  drawFittedText(ctx, stats.quote, cx, y + 126, width - 36, 22, 17, font, '500');
+  drawFittedText(ctx, stats.quote, cx, y + (compact ? 106 : 126), width - 36, compact ? 20 : 22, 16, font, '500');
 
   var tileGap = 12;
-  var tileW = Math.floor((width - 48 - tileGap * 2) / 3);
-  var tileY = y + 152;
-  var tileH = 84;
+  var tileW = Math.floor((width - 44 - tileGap * 2) / 3);
+  var tileY = y + (compact ? 128 : 152);
+  var tileH = compact ? 74 : 84;
   var metrics = [
     { val: stats.accuracy + '%', lbl: '精准命中率', col: theme.perfect },
     { val: stats.avgDist + ' 键', lbl: '平均偏移', col: theme.near },
@@ -1150,23 +1147,23 @@ export function drawCompletionCard(ctx, cx, y, width, font, buttonsOut) {
   var tStart = cx - (tileW * 3 + tileGap * 2) / 2;
   for (var i = 0; i < 3; i++) {
     var tx = tStart + i * (tileW + tileGap);
-    fillRoundRect(ctx, tx, tileY, tileW, tileH, 15);
+    fillRoundRect(ctx, tx, tileY, tileW, tileH, 14);
     ctx.fillStyle = theme.pillBg;
     ctx.fill();
     ctx.fillStyle = metrics[i].col;
-    drawFittedText(ctx, metrics[i].val, tx + tileW / 2, tileY + 30, tileW - 12, 28, 20, font, '800');
+    drawFittedText(ctx, metrics[i].val, tx + tileW / 2, tileY + Math.round(tileH * 0.36), tileW - 12, compact ? 25 : 28, 18, font, '800');
     ctx.fillStyle = theme.textSecondary;
-    drawFittedText(ctx, metrics[i].lbl, tx + tileW / 2, tileY + 62, tileW - 10, 20, 16, font, '500');
+    drawFittedText(ctx, metrics[i].lbl, tx + tileW / 2, tileY + Math.round(tileH * 0.74), tileW - 10, compact ? 18 : 20, 15, font, '500');
   }
 
-  var btnY = y + 250;
-  var btnH = 86;
+  var btnH = compact ? 72 : 84;
+  var btnY = y + cardH - btnH - (compact ? 14 : 18);
   var btnGap = 14;
-  var btnW = Math.floor((width - 48 - btnGap) / 2);
-  var replayRect = { x: x + 24, y: btnY, w: btnW, h: btnH };
-  var switchRect = { x: x + 24 + btnW + btnGap, y: btnY, w: btnW, h: btnH };
-  drawPillButton(ctx, replayRect, '再来一轮', { radius: 20, fontSize: 25 }, font);
-  drawPillButton(ctx, switchRect, game.mode === '26' ? '挑战 9 键 →' : '挑战 26 键 →', { primary: true, radius: 20, fontSize: 25 }, font);
+  var btnW = Math.floor((width - 44 - btnGap) / 2);
+  var replayRect = { x: x + 22, y: btnY, w: btnW, h: btnH };
+  var switchRect = { x: x + 22 + btnW + btnGap, y: btnY, w: btnW, h: btnH };
+  drawPillButton(ctx, replayRect, '再来一轮', { radius: 18, fontSize: compact ? 23 : 25 }, font);
+  drawPillButton(ctx, switchRect, game.mode === '26' ? '挑战 9 键 →' : '挑战 26 键 →', { primary: true, radius: 18, fontSize: compact ? 23 : 25 }, font);
 
   if (buttonsOut) {
     buttonsOut.replayRect = replayRect;

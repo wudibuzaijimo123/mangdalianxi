@@ -1,40 +1,31 @@
 export const DESIGN_W = 720;
 export const DESIGN_H = 1560;
 
-const SAFE_FEED_FALLBACK = {
-  left: DESIGN_W * 0.04,
-  top: DESIGN_H * 0.11,
-  right: DESIGN_W * 0.96,
-  bottom: DESIGN_H * 0.82
-};
-
-const SAFE_DETAIL_FALLBACK = {
-  left: DESIGN_W * 0.04,
-  top: DESIGN_H * 0.07,
-  right: DESIGN_W * 0.96,
-  bottom: DESIGN_H * 0.95
-};
-
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-export function resolveSafeRegions(snapshot, scene, toDesign) {
-  var fallback = scene === 'detail' ? SAFE_DETAIL_FALLBACK : SAFE_FEED_FALLBACK;
+export function resolveSafeRegions(snapshot, scene, toDesign, viewW, viewH) {
+  var vw = viewW || DESIGN_W;
+  var vh = viewH || DESIGN_H;
+  var fallback = scene === 'detail'
+    ? { left: vw * 0.03, top: vh * 0.03, right: vw * 0.97, bottom: vh * 0.97 }
+    : { left: vw * 0.03, top: vh * 0.04, right: vw * 0.97, bottom: vh * 0.96 };
+
   if (!snapshot || !snapshot.safeArea || typeof toDesign !== 'function') {
-    return { safeArea: Object.assign({}, fallback), avoidAreas: [] };
+    return { safeArea: fallback, avoidAreas: [] };
   }
   var sa = snapshot.safeArea;
   var tl = toDesign(sa.left || 0, sa.top || 0);
   var br = toDesign(sa.right || 0, sa.bottom || 0);
   var safeArea = {
-    left: clamp(tl.x, 0, DESIGN_W),
-    top: clamp(tl.y, 0, DESIGN_H),
-    right: clamp(br.x, 0, DESIGN_W),
-    bottom: clamp(br.y, 0, DESIGN_H)
+    left: clamp(tl.x, 0, vw),
+    top: clamp(tl.y, 0, vh),
+    right: clamp(br.x, 0, vw),
+    bottom: clamp(br.y, 0, vh)
   };
-  if (safeArea.right - safeArea.left < 300 || safeArea.bottom - safeArea.top < 420) {
-    safeArea = Object.assign({}, fallback);
+  if (safeArea.right - safeArea.left < 300 || safeArea.bottom - safeArea.top < 400) {
+    safeArea = fallback;
   }
   var avoidAreas = [];
   if (Array.isArray(snapshot.avoidAreas)) {
@@ -51,10 +42,11 @@ export function resolveSafeRegions(snapshot, scene, toDesign) {
   return { safeArea: safeArea, avoidAreas: avoidAreas };
 }
 
-export function computeCenteredBand(regions, yTop, yBottom, avoidGap) {
+export function computeCenteredBand(regions, yTop, yBottom, avoidGap, viewW) {
+  var vw = viewW || DESIGN_W;
   var gap = typeof avoidGap === 'number' ? avoidGap : 8;
   var sa = regions.safeArea;
-  var cx = DESIGN_W / 2;
+  var cx = vw / 2;
   var sL = sa.left + gap;
   var sR = sa.right - gap;
   for (var i = 0; i < regions.avoidAreas.length; i++) {
@@ -95,16 +87,17 @@ export function isPointInteractiveInRegions(regions, point, gap) {
   return true;
 }
 
-export function placeCenteredHitboxInRegions(regions, opts) {
+export function placeCenteredHitboxInRegions(regions, opts, viewW) {
+  var vw = viewW || DESIGN_W;
   var width = opts.width || 300;
   var height = opts.height || 88;
   var hardMinWidth = opts.hardMinWidth || Math.min(width, 160);
   var preferredY = typeof opts.preferredY === 'number' ? opts.preferredY : regions.safeArea.bottom - height - (opts.bottomGap || 12);
   var sa = regions.safeArea;
   var y = clamp(preferredY, sa.top + 4, sa.bottom - height - 4);
-  var band = computeCenteredBand(regions, y, y + height, opts.avoidGap || 8);
+  var band = computeCenteredBand(regions, y, y + height, opts.avoidGap || 8, vw);
   var w = band.width >= width ? width : Math.max(hardMinWidth, Math.floor(band.width));
-  return { x: DESIGN_W / 2 - w / 2, y: y, w: w, h: height, reason: 'fit', collided: false };
+  return { x: vw / 2 - w / 2, y: y, w: w, h: height, reason: 'fit', collided: false };
 }
 
 const TEXT_SIZE_CACHE = new Map();

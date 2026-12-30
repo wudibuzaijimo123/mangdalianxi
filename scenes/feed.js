@@ -38,39 +38,60 @@ export function createScene() {
     detailBtn: null,
     summaryBtns: {}
   };
-  var headerY = 172;
-  var promptTopY = 342;
+  var headerY = 44;
+  var promptTopY = 190;
+  var compact = false;
 
   function computeLayout() {
     if (!app) return;
-    var cx = DESIGN_W / 2;
+    var cx = (app.viewW || DESIGN_W) / 2;
     var sa = app.regions ? app.regions.safeArea : app.box;
-    var cardW = Math.min(668, Math.max(580, Math.floor((sa.right - sa.left) - 12)));
+    var availW = Math.max(360, sa.right - sa.left);
+    var availH = Math.max(680, sa.bottom - sa.top);
+
+    var cardW = Math.min(688, Math.max(540, Math.floor(availW - 8)));
     var cardX = Math.round(cx - cardW / 2);
 
-    headerY = Math.max(152, Math.round(sa.top + 8));
-    var cardTop = headerY + 56;
-    promptTopY = cardTop + 106;
+    /* Dynamically adapt key height & vertical rhythm to fit ANY viewport height cleanly */
+    compact = availH < 1060;
+    var headerH = compact ? 42 : 52;
+    var statusH = compact ? 82 : 96;
+    var promptH = compact ? 174 : 202;
+    var actH = compact ? 74 : 86;
+    var themeH = compact ? 60 : 70;
+    var ctaH = compact ? 74 : 86;
+    var gap = compact ? 12 : 15;
 
-    /* Status bar tap targets inside top of main card */
-    ui.soundBtn = { x: cardX + cardW - 296, y: cardTop + 14, w: 146, h: 48 };
-    ui.modeTopBtn = { x: cardX + cardW - 140, y: cardTop + 14, w: 122, h: 48 };
+    var fixedNonKeyH = headerH + statusH + promptH + actH + themeH + ctaH + gap * 4 + 78;
+    var roomFor3KeyRows = availH - fixedNonKeyH;
+    var keyH = Math.max(68, Math.min(104, Math.floor((roomFor3KeyRows - 22) / 3)));
 
-    /* Keyboard chassis (26-key or 9-key) */
-    var kbTop = promptTopY + 206;
-    ui.keyboard = buildKeyboardLayout(cx, kbTop, cardW - 28);
+    var kbProbe = buildKeyboardLayout(cx, 0, cardW - 24, keyH);
+    var totalH = headerH + statusH + promptH + kbProbe.chassis.h + gap + actH + gap + themeH + 18 + gap + ctaH;
 
-    /* Action Row: 换个词 | 切换 9 键 → */
-    var actY = ui.keyboard.chassis.y + ui.keyboard.chassis.h + 18;
-    var actInnerW = cardW - 28;
+    /* Vertically center comfortably (slightly lower bias on tall screens for natural thumb reach) */
+    var freeY = Math.max(0, availH - totalH);
+    var topBias = availH > 1200 ? 0.56 : 0.50;
+    headerY = Math.round(sa.top + freeY * topBias);
+
+    var cardTop = headerY + headerH;
+    promptTopY = cardTop + statusH;
+
+    ui.soundBtn = { x: cardX + cardW - 288, y: cardTop + 14, w: 142, h: 46 };
+    ui.modeTopBtn = { x: cardX + cardW - 136, y: cardTop + 14, w: 118, h: 46 };
+
+    var kbTop = promptTopY + promptH;
+    ui.keyboard = buildKeyboardLayout(cx, kbTop, cardW - 24, keyH);
+
+    var actY = ui.keyboard.chassis.y + ui.keyboard.chassis.h + gap;
+    var actInnerW = cardW - 24;
     var actLeft = Math.round(cx - actInnerW / 2);
-    var skipW = Math.round(actInnerW * 0.36);
-    var gap = 14;
-    ui.skipBtn = { x: actLeft, y: actY, w: skipW, h: 88 };
-    ui.switchModeBtn = { x: actLeft + skipW + gap, y: actY, w: actInnerW - skipW - gap, h: 88 };
+    var skipW = Math.round(actInnerW * 0.35);
+    var btnGap = 12;
+    ui.skipBtn = { x: actLeft, y: actY, w: skipW, h: actH };
+    ui.switchModeBtn = { x: actLeft + skipW + btnGap, y: actY, w: actInnerW - skipW - btnGap, h: actH };
 
-    /* 3 Theme switcher pills: 象牙白 | 石墨灰 | 冰川蓝 */
-    var themeY = actY + 88 + 14;
+    var themeY = actY + actH + gap;
     var themeGap = 12;
     var themeW = Math.floor((actInnerW - themeGap * 2) / 3);
     ui.themeBtns = [];
@@ -80,19 +101,18 @@ export function createScene() {
         x: actLeft + i * (themeW + themeGap),
         y: themeY,
         w: themeW,
-        h: 72
+        h: themeH
       });
     }
 
-    var cardBottom = themeY + 72 + 20;
+    var cardBottom = themeY + themeH + 18;
     ui.card = { x: cardX, y: cardTop, w: cardW, h: cardBottom - cardTop };
 
-    /* Custom Feed-to-Detail entry CTA cleanly below card */
     ui.detailBtn = {
       x: actLeft,
-      y: cardBottom + 16,
+      y: cardBottom + gap,
       w: actInnerW,
-      h: 88
+      h: ctaH
     };
   }
 
@@ -171,7 +191,7 @@ export function createScene() {
     render: function (ctx) {
       if (!app || !ui.card) return;
       var theme = getTheme();
-      var cx = DESIGN_W / 2;
+      var cx = (app.viewW || DESIGN_W) / 2;
 
       drawFullBleedBackground(ctx, app.canvas.width, app.canvas.height);
       app.applyDesignTransform(ctx);
@@ -180,64 +200,64 @@ export function createScene() {
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
       ctx.fillStyle = theme.textPrimary;
-      drawFittedText(ctx, '无字母盲打键盘', ui.card.x + 6, headerY + 20, 380, 36, 26, app.font, '800');
+      drawFittedText(ctx, '无字母盲打键盘', ui.card.x + 6, headerY + (compact ? 18 : 22), 380, compact ? 32 : 36, 24, app.font, '800');
       ctx.textAlign = 'right';
       ctx.fillStyle = theme.textSecondary;
-      drawFittedText(ctx, '每轮 ' + ROUND_SIZE + ' 词', ui.card.x + ui.card.w - 6, headerY + 22, 180, 24, 18, app.font, '600');
+      drawFittedText(ctx, '每轮 ' + ROUND_SIZE + ' 词', ui.card.x + ui.card.w - 6, headerY + (compact ? 20 : 24), 180, compact ? 22 : 24, 18, app.font, '600');
 
       /* Main frosted studio container */
-      fillRoundRect(ctx, ui.card.x, ui.card.y, ui.card.w, ui.card.h, 28);
+      fillRoundRect(ctx, ui.card.x, ui.card.y, ui.card.w, ui.card.h, 26);
       ctx.fillStyle = theme.cardBg;
       ctx.fill();
       ctx.strokeStyle = theme.cardBorder;
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      /* Card top status bar: 总分 | 本轮 | 键音 | 26键/9键 */
-      var statY = ui.card.y + 38;
+      /* Card top status bar */
+      var statY = ui.card.y + 37;
       ctx.textAlign = 'left';
       ctx.fillStyle = theme.textPrimary;
-      drawFittedText(ctx, '总分 ' + game.score, ui.card.x + 22, statY, 170, 28, 20, app.font, '800');
+      drawFittedText(ctx, '总分 ' + game.score, ui.card.x + 20, statY, 170, 27, 20, app.font, '800');
 
       ctx.textAlign = 'center';
       ctx.fillStyle = theme.textSecondary;
-      drawFittedText(ctx, '本轮 ' + game.wordResults.length + ' / ' + ROUND_SIZE, ui.card.x + 266, statY, 150, 24, 18, app.font, '600');
+      drawFittedText(ctx, '本轮 ' + game.wordResults.length + ' / ' + ROUND_SIZE, ui.card.x + 266, statY, 148, 23, 18, app.font, '600');
 
       var sndLabel = '键音 · ' + KEY_SOUNDS[game.soundIndex].label.slice(0, 2);
       drawPillButton(ctx, ui.soundBtn, sndLabel, { radius: 14, fontSize: 20 }, app.font);
       drawPillButton(ctx, ui.modeTopBtn, (game.mode === '26' ? '26 键 ⇄' : '9 键 ⇄'), { active: true, radius: 14, fontSize: 21 }, app.font);
 
       /* 15-word progress dashes */
-      drawProgressDashes(ctx, ui.card.x + 20, ui.card.y + 78, ui.card.w - 40);
+      drawProgressDashes(ctx, ui.card.x + 20, ui.card.y + 72, ui.card.w - 40);
 
-      /* Centerpiece Chinese word + pinyin/T9 slots */
-      drawWordPromptAndSlots(ctx, cx, promptTopY, ui.card.w, app.font);
+      /* Centerpiece word + slots */
+      drawWordPromptAndSlots(ctx, cx, promptTopY, ui.card.w, app.font, compact);
 
-      /* Blank 26-key or 9-key keyboard OR round completion card */
+      /* Blank 26-key / 9-key keyboard OR completion card */
       if (game.roundComplete) {
         ui.summaryBtns = {};
-        drawCompletionCard(ctx, cx, ui.keyboard.chassis.y, ui.keyboard.chassis.w, app.font, ui.summaryBtns);
+        drawCompletionCard(ctx, cx, ui.keyboard.chassis.y, ui.keyboard.chassis.w, app.font, ui.summaryBtns, ui.keyboard.chassis.h);
       } else {
         ui.summaryBtns = {};
         drawKeyboard(ctx, ui.keyboard, app.font);
       }
 
       /* Bottom utility row */
-      drawPillButton(ctx, ui.skipBtn, '换个词', { radius: 20, fontSize: 26 }, app.font);
-      drawPillButton(ctx, ui.switchModeBtn, game.mode === '26' ? '切换 9 键 →' : '切换 26 键 →', { radius: 20, fontSize: 26 }, app.font);
+      drawPillButton(ctx, ui.skipBtn, '换个词', { radius: 18, fontSize: compact ? 24 : 26 }, app.font);
+      drawPillButton(ctx, ui.switchModeBtn, game.mode === '26' ? '切换 9 键 →' : '切换 26 键 →', { radius: 18, fontSize: compact ? 24 : 26 }, app.font);
 
       /* Theme pills */
       for (var t = 0; t < ui.themeBtns.length; t++) {
         var tb = ui.themeBtns[t];
         drawPillButton(ctx, tb, THEMES[tb.index].label, {
           active: game.themeIndex === tb.index,
-          radius: 36,
-          fontSize: 23
+          radius: 34,
+          fontSize: compact ? 21 : 23
         }, app.font);
       }
 
       /* Custom Feed-to-Detail entry button */
-      drawPillButton(ctx, ui.detailBtn, '开启完整词库 · 4词库 / 3轴体 / 段位卡 →', { primary: true, radius: 22, fontSize: 25 }, app.font);
+      drawPillButton(ctx, ui.detailBtn, '开启完整词库 · 4词库 / 3轴体 / 段位卡 →', { primary: true, radius: 20, fontSize: compact ? 23 : 25 }, app.font);
 
       drawEffects(ctx, app.font);
     }

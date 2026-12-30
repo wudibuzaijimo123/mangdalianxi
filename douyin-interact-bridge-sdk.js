@@ -13,17 +13,24 @@
     if (sp.get('scene') === 'detail') scene = 'detail';
   } catch (_) {}
 
-  function getMockSafeArea() {
-    var w = window.innerWidth || 360;
-    var h = window.innerHeight || 780;
-    if (scene === 'detail') {
-      return {
-        safeArea: { left: Math.round(w * 0.03), top: Math.round(h * 0.06), right: Math.round(w * 0.97), bottom: Math.round(h * 0.96) },
-        avoidAreas: []
-      };
-    }
+  function getViewportSize() {
+    var vv = window.visualViewport;
     return {
-      safeArea: { left: Math.round(w * 0.03), top: Math.round(h * 0.10), right: Math.round(w * 0.97), bottom: Math.round(h * 0.82) },
+      w: Math.round((vv && vv.width) || window.innerWidth || 390),
+      h: Math.round((vv && vv.height) || window.innerHeight || 844)
+    };
+  }
+
+  function getMockSafeArea() {
+    var vp = getViewportSize();
+    var w = vp.w;
+    var h = vp.h;
+    /* Standalone browser / iPhone Safari: use full comfortable viewport with modest notch/home inset */
+    var topPad = Math.max(10, Math.round(h * 0.025));
+    var botPad = Math.max(12, Math.round(h * 0.025));
+    var sidePad = Math.max(6, Math.round(w * 0.02));
+    return {
+      safeArea: { left: sidePad, top: topPad, right: w - sidePad, bottom: h - botPad },
       avoidAreas: []
     };
   }
@@ -50,6 +57,11 @@
   window.addEventListener('resize', function () {
     emitSafeArea();
   });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', function () {
+      emitSafeArea();
+    });
+  }
 
   global.dy = {
     deferFeedReady: function () {
