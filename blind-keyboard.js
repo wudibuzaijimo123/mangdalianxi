@@ -1,6 +1,6 @@
-import { DESIGN_W, drawFittedText } from './safe-layout.js?v=12';
-import { KEY_SOUNDS } from './audio-bank.js?v=12';
-import { computePkScore } from './pk-manager.js?v=12';
+import { DESIGN_W, drawFittedText } from './safe-layout.js?v=13';
+import { KEY_SOUNDS } from './audio-bank.js?v=13';
+import { computePkScore } from './pk-manager.js?v=13';
 
 export const ROUND_SIZE = 15;
 
@@ -12,9 +12,9 @@ export const THEMES = [
     bgMid: '#EDE7DC',
     bgBot: '#E4DDD0',
     aura: 'rgba(218, 173, 102, 0.14)',
-    cardBg: 'rgba(255, 253, 248, 0.76)',
-    cardBorder: 'rgba(26, 33, 46, 0.12)',
-    chassisBg: 'rgba(232, 226, 214, 0.86)',
+    cardBg: 'rgba(255, 253, 248, 0.84)',
+    cardBorder: 'rgba(26, 33, 46, 0.14)',
+    chassisBg: 'rgba(232, 226, 214, 0.90)',
     chassisBorder: 'rgba(26, 33, 46, 0.10)',
     keyTop: '#FFFFFF',
     keyBot: '#EFEAE0',
@@ -51,9 +51,9 @@ export const THEMES = [
     bgMid: '#191132',
     bgBot: '#0B0817',
     aura: 'rgba(167, 139, 250, 0.22)',
-    cardBg: 'rgba(22, 16, 44, 0.70)',
-    cardBorder: 'rgba(196, 181, 253, 0.22)',
-    chassisBg: 'rgba(16, 11, 32, 0.84)',
+    cardBg: 'rgba(20, 14, 40, 0.82)',
+    cardBorder: 'rgba(196, 181, 253, 0.24)',
+    chassisBg: 'rgba(14, 9, 30, 0.88)',
     chassisBorder: 'rgba(196, 181, 253, 0.14)',
     keyTop: '#524082',
     keyBot: '#332558',
@@ -90,9 +90,9 @@ export const THEMES = [
     bgMid: '#0D2239',
     bgBot: '#061120',
     aura: 'rgba(56, 189, 248, 0.18)',
-    cardBg: 'rgba(10, 28, 48, 0.70)',
-    cardBorder: 'rgba(125, 211, 252, 0.22)',
-    chassisBg: 'rgba(8, 22, 38, 0.84)',
+    cardBg: 'rgba(9, 25, 44, 0.82)',
+    cardBorder: 'rgba(125, 211, 252, 0.24)',
+    chassisBg: 'rgba(7, 20, 36, 0.88)',
     chassisBorder: 'rgba(125, 211, 252, 0.14)',
     keyTop: '#2E547B',
     keyBot: '#1B3654',
@@ -386,7 +386,7 @@ function createKeyAnimMap() {
 
 export const game = {
   mode: '26',            // '26' | '9'
-  themeIndex: 1,         // Default: 星夜紫
+  themeIndex: 0,         // Default: 象牙白
   soundIndex: 0,         // 0: 麻将音, 1: 青轴脆响, 2: 茶轴轻敲
   packIndex: 0,          // Default: 随机混抽 (120 words shuffled!)
   deck: [],              // Shuffled queue for current round & skips
@@ -867,66 +867,201 @@ export function hitTest(rect, p) {
   return p.x >= rect.x && p.x <= rect.x + rect.w && p.y >= rect.y && p.y <= rect.y + rect.h;
 }
 
-/* Preload matte blank-keycap mechanical keyboard studio wallpapers */
-var bgWallpapers = { dark: null, light: null };
-(function preloadWallpapers() {
-  if (typeof Image === 'undefined') return;
-  [
-    ['dark', 'assets/bg-keyboard-dark.jpg?v=12'],
-    ['light', 'assets/bg-keyboard-light.jpg?v=12']
-  ].forEach(function (pair) {
-    var img = new Image();
-    img.decoding = 'async';
-    img.onload = function () { bgWallpapers[pair[0]] = img; };
-    img.src = pair[1];
-  });
-})();
+/* Offscreen-cached 2.5D tilted designer blank-keycap studio wallpaper (zero letters, crisp at any DPR) */
+var bgCache = { key: '', canvas: null };
+
+var WALLPAPER_PALETTES = {
+  violet: {
+    plate: '#0B0718',
+    base: [
+      { top: '#241C40', side: '#140F28', rim: 'rgba(216, 200, 255, 0.14)' },
+      { top: '#2D234E', side: '#1A1332', rim: 'rgba(216, 200, 255, 0.16)' },
+      { top: '#3B2D64', side: '#231942', rim: 'rgba(224, 210, 255, 0.18)' }
+    ],
+    accents: [
+      { top: '#D98E6F', side: '#9B5A41', rim: 'rgba(255, 232, 220, 0.34)' }, // warm rose-peach
+      { top: '#8369CF', side: '#523C94', rim: 'rgba(236, 226, 255, 0.30)' }, // twilight lavender
+      { top: '#CBC3E6', side: '#9085B5', rim: 'rgba(255, 255, 255, 0.42)' }  // soft pearl
+    ],
+    homing: 'rgba(255, 245, 255, 0.46)',
+    shadow: 'rgba(4, 2, 12, 0.65)'
+  },
+  glacier: {
+    plate: '#05101E',
+    base: [
+      { top: '#142B46', side: '#0B1A2D', rim: 'rgba(186, 230, 253, 0.14)' },
+      { top: '#1B385A', side: '#10243C', rim: 'rgba(186, 230, 253, 0.16)' },
+      { top: '#254B73', side: '#16304E', rim: 'rgba(186, 230, 253, 0.20)' }
+    ],
+    accents: [
+      { top: '#34A9DC', side: '#1B7099', rim: 'rgba(224, 246, 255, 0.36)' }, // arctic cyan
+      { top: '#4EC2A2', side: '#2D846D', rim: 'rgba(220, 255, 245, 0.32)' }, // aurora mint
+      { top: '#CBE4F5', side: '#8FB2CA', rim: 'rgba(255, 255, 255, 0.44)' }  // snow frost
+    ],
+    homing: 'rgba(224, 246, 255, 0.48)',
+    shadow: 'rgba(2, 8, 18, 0.66)'
+  },
+  ivory: {
+    plate: '#DCD4C4',
+    base: [
+      { top: '#F6F2E9', side: '#D3C9B6', rim: 'rgba(255, 255, 255, 0.85)' },
+      { top: '#EDE6D9', side: '#C8BDA8', rim: 'rgba(255, 255, 255, 0.72)' },
+      { top: '#E3DACB', side: '#BEB29B', rim: 'rgba(255, 255, 255, 0.62)' }
+    ],
+    accents: [
+      { top: '#DC9A56', side: '#A66C30', rim: 'rgba(255, 242, 224, 0.55)' }, // retro amber
+      { top: '#83A78B', side: '#597A60', rim: 'rgba(235, 250, 238, 0.45)' }, // matcha sage
+      { top: '#434F63', side: '#293241', rim: 'rgba(210, 220, 235, 0.24)' }  // slate charcoal
+    ],
+    homing: 'rgba(42, 52, 66, 0.40)',
+    shadow: 'rgba(72, 60, 42, 0.26)'
+  }
+};
+
+function renderBlankKeycapWallpaper(theme, cw, ch) {
+  var off = document.createElement('canvas');
+  off.width = cw;
+  off.height = ch;
+  var c = off.getContext('2d');
+  var pal = WALLPAPER_PALETTES[theme.id] || WALLPAPER_PALETTES.violet;
+
+  /* Studio base plate gradient */
+  var bg = c.createLinearGradient(0, 0, 0, ch);
+  bg.addColorStop(0, theme.bgTop);
+  bg.addColorStop(0.55, theme.bgMid);
+  bg.addColorStop(1, theme.bgBot);
+  c.fillStyle = bg;
+  c.fillRect(0, 0, cw, ch);
+
+  /* Responsive blank mechanical keycap grid tilted along an original +9.5deg designer diagonal */
+  var unit = Math.max(38, Math.round(Math.min(cw, ch) * 0.118));
+  var keyH = Math.round(unit * 0.94);
+  var gap = Math.max(6, Math.round(unit * 0.14));
+  var depth = Math.max(5, Math.round(unit * 0.14));
+  var rad = Math.max(7, Math.round(unit * 0.19));
+
+  c.save();
+  c.translate(cw * 0.5, ch * 0.44);
+  c.rotate(9.5 * Math.PI / 180);
+
+  var diag = Math.ceil(Math.hypot(cw, ch)) + unit * 4;
+  var stepY = keyH + gap;
+  var numRows = Math.ceil(diag / stepY) + 2;
+  var startRow = -Math.floor(numRows / 2);
+
+  /* Deterministic staggered custom-keyboard width pattern (1u + realistic 1.5u/2u/2.75u modifiers, zero text) */
+  var rowStaggers = [0, 0.36, 0.62, 0.18, 0.48];
+
+  function hash(r, col) {
+    var h = ((r + 71) * 73856093) ^ ((col + 137) * 19349663);
+    h = ((h >> 13) ^ h) * 1274126177;
+    return ((h ^ (h >> 16)) >>> 0) % 1000;
+  }
+
+  for (var r = startRow; r <= startRow + numRows; r++) {
+    var stagger = rowStaggers[((r % rowStaggers.length) + rowStaggers.length) % rowStaggers.length];
+    var y = r * stepY;
+    var x = -diag * 0.52 + stagger * unit;
+    var col = 0;
+
+    while (x < diag * 0.54) {
+      var h = hash(r, col);
+      /* Occasional realistic wider blank modifier / spacebar cap for mechanical authenticity */
+      var mult = 1;
+      if (h > 925) mult = 2.15;
+      else if (h > 855) mult = 1.55;
+      var w = Math.round(unit * mult + (mult > 1 ? gap * (mult - 1) : 0));
+
+      /* Pick matte base vs scattered designer accent colorway (~28% accent keys) */
+      var sw;
+      if (h < 105) sw = pal.accents[0];
+      else if (h < 195) sw = pal.accents[1];
+      else if (h < 275) sw = pal.accents[2];
+      else sw = pal.base[h % pal.base.length];
+
+      /* Subtle recessed shadow under keycap */
+      fillRoundRect(c, x + 2, y + depth + 3, w, keyH, rad);
+      c.fillStyle = pal.shadow;
+      c.fill();
+
+      /* 2.5D Keycap lower skirt / wall */
+      fillRoundRect(c, x, y + depth, w, keyH, rad);
+      c.fillStyle = sw.side;
+      c.fill();
+
+      /* Sculpted matte PBT top face */
+      fillRoundRect(c, x + 1, y, w - 2, keyH - 2, Math.max(5, rad - 1));
+      c.fillStyle = sw.top;
+      c.fill();
+
+      /* Delicate studio top-edge specular rim */
+      c.strokeStyle = sw.rim;
+      c.lineWidth = Math.max(1, unit * 0.025);
+      c.stroke();
+
+      /* Subtle concave center sheen on larger/accent keys */
+      var dishPad = Math.max(4, Math.round(unit * 0.12));
+      if (w - dishPad * 2 > 14 && keyH - dishPad * 2 > 14) {
+        fillRoundRect(c, x + dishPad, y + dishPad * 0.7, w - dishPad * 2, keyH - dishPad * 1.9, Math.max(4, rad * 0.55));
+        c.fillStyle = theme.id === 'ivory' ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.045)';
+        c.fill();
+      }
+
+      /* Occasional tiny blind-typing homing bar (no letters!) */
+      if (mult === 1 && (h === 412 || h === 618 || (r === -4 && (col === 4 || col === 7)))) {
+        var barW = Math.max(10, Math.round(unit * 0.24));
+        var barH = Math.max(2, Math.round(unit * 0.05));
+        fillRoundRect(c, x + (w - barW) * 0.5, y + keyH * 0.70, barW, barH, barH * 0.5);
+        c.fillStyle = pal.homing;
+        c.fill();
+      }
+
+      x += w + gap;
+      col += 1;
+    }
+  }
+  c.restore();
+
+  /* Balanced depth veil: top showcase stays vivid & unmistakable, lower area softens gently behind UI */
+  var veil = c.createLinearGradient(0, 0, 0, ch);
+  if (theme.id === 'ivory') {
+    veil.addColorStop(0, 'rgba(244, 239, 229, 0.10)');
+    veil.addColorStop(0.24, 'rgba(244, 239, 229, 0.22)');
+    veil.addColorStop(0.60, 'rgba(244, 239, 229, 0.42)');
+    veil.addColorStop(1, 'rgba(232, 224, 210, 0.58)');
+  } else if (theme.id === 'glacier') {
+    veil.addColorStop(0, 'rgba(5, 16, 30, 0.14)');
+    veil.addColorStop(0.24, 'rgba(6, 20, 38, 0.28)');
+    veil.addColorStop(0.60, 'rgba(6, 18, 34, 0.52)');
+    veil.addColorStop(1, 'rgba(5, 14, 28, 0.72)');
+  } else {
+    veil.addColorStop(0, 'rgba(11, 7, 24, 0.12)');
+    veil.addColorStop(0.24, 'rgba(14, 10, 29, 0.26)');
+    veil.addColorStop(0.60, 'rgba(14, 10, 29, 0.50)');
+    veil.addColorStop(1, 'rgba(10, 7, 22, 0.70)');
+  }
+  c.fillStyle = veil;
+  c.fillRect(0, 0, cw, ch);
+
+  var rg = c.createRadialGradient(cw * 0.5, ch * 0.30, 10, cw * 0.5, ch * 0.30, Math.max(cw, ch) * 0.48);
+  rg.addColorStop(0, theme.aura);
+  rg.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = rg;
+  c.fillRect(0, 0, cw, ch);
+
+  return off;
+}
 
 export function drawFullBleedBackground(ctx, cw, ch) {
   var theme = getTheme();
+  var cacheKey = theme.id + ':' + cw + 'x' + ch;
+  if (!bgCache.canvas || bgCache.key !== cacheKey) {
+    bgCache.canvas = renderBlankKeycapWallpaper(theme, cw, ch);
+    bgCache.key = cacheKey;
+  }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-
-  /* Instant fallback studio gradient while wallpaper decodes */
-  var grad = ctx.createLinearGradient(0, 0, 0, ch);
-  grad.addColorStop(0, theme.bgTop);
-  grad.addColorStop(0.5, theme.bgMid);
-  grad.addColorStop(1, theme.bgBot);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, cw, ch);
-
-  /* Full-bleed cover-fit blank mechanical keyboard photo */
-  var img = theme.id === 'ivory' ? (bgWallpapers.light || bgWallpapers.dark) : bgWallpapers.dark;
-  if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
-    var sc = Math.max(cw / img.naturalWidth, ch / img.naturalHeight);
-    var dw = img.naturalWidth * sc;
-    var dh = img.naturalHeight * sc;
-    ctx.drawImage(img, (cw - dw) * 0.5, (ch - dh) * 0.5, dw, dh);
-
-    /* Theme-matched color glaze & soft vignette preserving blank keycap visibility */
-    var glaze = ctx.createLinearGradient(0, 0, 0, ch);
-    if (theme.id === 'ivory') {
-      glaze.addColorStop(0, 'rgba(246, 242, 234, 0.44)');
-      glaze.addColorStop(0.48, 'rgba(246, 242, 234, 0.22)');
-      glaze.addColorStop(1, 'rgba(232, 224, 210, 0.48)');
-    } else if (theme.id === 'glacier') {
-      glaze.addColorStop(0, 'rgba(6, 20, 38, 0.62)');
-      glaze.addColorStop(0.48, 'rgba(8, 30, 56, 0.42)');
-      glaze.addColorStop(1, 'rgba(5, 16, 32, 0.66)');
-    } else {
-      glaze.addColorStop(0, 'rgba(14, 10, 29, 0.54)');
-      glaze.addColorStop(0.48, 'rgba(20, 14, 42, 0.30)');
-      glaze.addColorStop(1, 'rgba(11, 8, 23, 0.58)');
-    }
-    ctx.fillStyle = glaze;
-    ctx.fillRect(0, 0, cw, ch);
-  }
-
-  var rg = ctx.createRadialGradient(cw * 0.5, ch * 0.32, 10, cw * 0.5, ch * 0.32, Math.max(cw, ch) * 0.45);
-  rg.addColorStop(0, theme.aura);
-  rg.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = rg;
-  ctx.fillRect(0, 0, cw, ch);
+  ctx.drawImage(bgCache.canvas, 0, 0);
   ctx.restore();
 }
 

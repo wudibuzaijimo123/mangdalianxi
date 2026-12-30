@@ -1,4 +1,4 @@
-import { DESIGN_W, drawFittedText } from './safe-layout.js?v=12';
+import { DESIGN_W, drawFittedText } from './safe-layout.js?v=13';
 import {
   THEMES,
   ROUND_SIZE,
@@ -13,7 +13,7 @@ import {
   hitTest,
   drawFullBleedBackground,
   drawPillButton
-} from './blind-keyboard.js?v=12';
+} from './blind-keyboard.js?v=13';
 
 export function drawHomeModeOverlay(ctx, app, out) {
   var theme = getTheme();

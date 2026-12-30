@@ -1,5 +1,5 @@
-import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=12';
-import { KEY_SOUNDS } from '../audio-bank.js?v=12';
+import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=13';
+import { KEY_SOUNDS } from '../audio-bank.js?v=13';
 import {
   THEMES,
   ROUND_SIZE,
@@ -29,8 +29,8 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=12';
-import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=12';
+} from '../blind-keyboard.js?v=13';
+import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=13';
 
 export function createScene() {
   var app = null;
@@ -85,10 +85,11 @@ export function createScene() {
     var ctaY = Math.round(sa.bottom - ctaH - 6);
     var cardBottom = ctaY - gap;
 
-    var maxCardH = Math.min(availH - headerH - ctaH - gap - 12, 1240);
+    var maxCardH = Math.min(availH - headerH - ctaH - gap - 12, 1080);
     if (cardBottom - cardTop > maxCardH) {
       var extra = (cardBottom - cardTop) - maxCardH;
-      headerY += Math.round(extra * 0.45);
+      /* Give generous breathing showcase room at top so tilted blank keycap wallpaper pops right behind header */
+      headerY += Math.round(extra * 0.68);
       cardTop = headerY + headerH;
       cardBottom = cardTop + maxCardH;
       ctaY = cardBottom + gap;
@@ -339,13 +340,17 @@ export function createScene() {
       drawFullBleedBackground(ctx, app.canvas.width, app.canvas.height);
       app.applyDesignTransform(ctx);
 
-      /* Top bar: ← 模式 | 标题 | 双人 PK | 排行榜 */
+      /* Top bar: ← 模式 | 标题 | 双人 PK | 排行榜 (subtle drop shadow over vibrant keycap banner) */
       ctx.textBaseline = 'middle';
       var inLivePk = app.pk && app.pk.state.active && app.pk.state.phase === 'playing';
       drawPillButton(ctx, ui.homeBtn, '← 模式', { radius: 14, fontSize: 19 }, app.font);
+      ctx.save();
+      ctx.shadowColor = theme.id === 'ivory' ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.75)';
+      ctx.shadowBlur = 10;
       ctx.textAlign = 'left';
       ctx.fillStyle = theme.textPrimary;
-      drawFittedText(ctx, inLivePk ? ('PK 房' + app.pk.state.roomCode) : '单机盲打', ui.homeBtn.x + ui.homeBtn.w + 12, headerY + (compact ? 21 : 24), 210, compact ? 26 : 29, 19, app.font, '800');
+      drawFittedText(ctx, inLivePk ? ('PK 房' + app.pk.state.roomCode) : '无字母盲打键盘', ui.homeBtn.x + ui.homeBtn.w + 12, headerY + (compact ? 21 : 24), 224, compact ? 25 : 28, 18, app.font, '900');
+      ctx.restore();
       drawPillButton(ctx, ui.pkBtn, inLivePk ? 'PK中' : '双人 PK', { primary: true, radius: 14, fontSize: 20 }, app.font);
       drawPillButton(ctx, ui.boardBtn, '排行榜', { active: true, radius: 14, fontSize: 20 }, app.font);
 

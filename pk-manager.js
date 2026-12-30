@@ -1,4 +1,4 @@
-import { createWsRelay } from './ws-relay.js?v=12';
+import { createWsRelay } from './ws-relay.js?v=13';
 
 var msgSeq = 0;
 
