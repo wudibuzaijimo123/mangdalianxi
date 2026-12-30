@@ -1,5 +1,5 @@
-import { DESIGN_W, drawFittedText } from '../safe-layout.js';
-import { KEY_SOUNDS } from '../audio-bank.js';
+import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=3';
+import { KEY_SOUNDS } from '../audio-bank.js?v=3';
 import {
   THEMES,
   ROUND_SIZE,
@@ -23,7 +23,7 @@ import {
   drawPillButton,
   drawEffects,
   drawCompletionCard
-} from '../blind-keyboard.js';
+} from '../blind-keyboard.js?v=3';
 
 export function createScene() {
   var app = null;
@@ -38,82 +38,90 @@ export function createScene() {
     detailBtn: null,
     summaryBtns: {}
   };
-  var headerY = 44;
-  var promptTopY = 190;
+  var headerY = 20;
+  var promptTopY = 170;
   var compact = false;
 
   function computeLayout() {
     if (!app) return;
-    var cx = (app.viewW || DESIGN_W) / 2;
+    var vw = app.viewW || DESIGN_W;
+    var cx = vw / 2;
     var sa = app.regions ? app.regions.safeArea : app.box;
     var availW = Math.max(360, sa.right - sa.left);
-    var availH = Math.max(680, sa.bottom - sa.top);
+    var availH = Math.max(660, sa.bottom - sa.top);
 
-    var cardW = Math.min(688, Math.max(540, Math.floor(availW - 8)));
+    /* True edge-to-edge phone width: card spans ~98% of safe width */
+    var cardW = Math.min(vw - 12, Math.max(540, Math.floor(availW - 4)));
     var cardX = Math.round(cx - cardW / 2);
+    var innerW = cardW - 14;
+    var innerLeft = Math.round(cx - innerW / 2);
 
-    /* Dynamically adapt key height & vertical rhythm to fit ANY viewport height cleanly */
-    compact = availH < 1060;
-    var headerH = compact ? 42 : 52;
-    var statusH = compact ? 82 : 96;
-    var promptH = compact ? 174 : 202;
-    var actH = compact ? 74 : 86;
-    var themeH = compact ? 60 : 70;
-    var ctaH = compact ? 74 : 86;
-    var gap = compact ? 12 : 15;
+    compact = availH < 1040;
+    var headerH = compact ? 44 : 52;
+    var statusH = compact ? 80 : 90;
+    var actH = compact ? 74 : 84;
+    var themeH = compact ? 62 : 70;
+    var ctaH = compact ? 76 : 86;
+    var gap = compact ? 12 : 16;
 
-    var fixedNonKeyH = headerH + statusH + promptH + actH + themeH + ctaH + gap * 4 + 78;
-    var roomFor3KeyRows = availH - fixedNonKeyH;
-    var keyH = Math.max(68, Math.min(104, Math.floor((roomFor3KeyRows - 22) / 3)));
+    /* Scale keycap height generously to fill vertical viewport cleanly without empty voids */
+    var minPromptH = compact ? 172 : 196;
+    var bottomStackFixed = gap + actH + gap + themeH + 16 + gap + ctaH;
+    var maxKeyArea = availH - headerH - statusH - minPromptH - bottomStackFixed - 62;
+    var keyH = Math.max(70, Math.min(114, Math.floor((maxKeyArea - 22) / 3)));
 
-    var kbProbe = buildKeyboardLayout(cx, 0, cardW - 24, keyH);
-    var totalH = headerH + statusH + promptH + kbProbe.chassis.h + gap + actH + gap + themeH + 18 + gap + ctaH;
-
-    /* Vertically center comfortably (slightly lower bias on tall screens for natural thumb reach) */
-    var freeY = Math.max(0, availH - totalH);
-    var topBias = availH > 1200 ? 0.56 : 0.50;
-    headerY = Math.round(sa.top + freeY * topBias);
-
+    /* Anchor header cleanly near top and CTA cleanly near bottom -> full-screen native app feel! */
+    headerY = Math.round(sa.top + 6);
     var cardTop = headerY + headerH;
-    promptTopY = cardTop + statusH;
+    var ctaY = Math.round(sa.bottom - ctaH - 6);
+    var cardBottom = ctaY - gap;
 
-    ui.soundBtn = { x: cardX + cardW - 288, y: cardTop + 14, w: 142, h: 46 };
-    ui.modeTopBtn = { x: cardX + cardW - 136, y: cardTop + 14, w: 118, h: 46 };
+    /* Prevent excessive stretching on ultra-tall screens: cap card height nicely */
+    var maxCardH = Math.min(availH - headerH - ctaH - gap - 12, 1280);
+    if (cardBottom - cardTop > maxCardH) {
+      var extra = (cardBottom - cardTop) - maxCardH;
+      headerY += Math.round(extra * 0.45);
+      cardTop = headerY + headerH;
+      cardBottom = cardTop + maxCardH;
+      ctaY = cardBottom + gap;
+    }
 
-    var kbTop = promptTopY + promptH;
-    ui.keyboard = buildKeyboardLayout(cx, kbTop, cardW - 24, keyH);
+    ui.card = { x: cardX, y: cardTop, w: cardW, h: cardBottom - cardTop };
+    ui.detailBtn = { x: innerLeft, y: ctaY, w: innerW, h: ctaH };
 
-    var actY = ui.keyboard.chassis.y + ui.keyboard.chassis.h + gap;
-    var actInnerW = cardW - 24;
-    var actLeft = Math.round(cx - actInnerW / 2);
-    var skipW = Math.round(actInnerW * 0.35);
-    var btnGap = 12;
-    ui.skipBtn = { x: actLeft, y: actY, w: skipW, h: actH };
-    ui.switchModeBtn = { x: actLeft + skipW + btnGap, y: actY, w: actInnerW - skipW - btnGap, h: actH };
+    ui.soundBtn = { x: cardX + cardW - 284, y: cardTop + 14, w: 140, h: 46 };
+    ui.modeTopBtn = { x: cardX + cardW - 134, y: cardTop + 14, w: 118, h: 46 };
 
-    var themeY = actY + actH + gap;
-    var themeGap = 12;
-    var themeW = Math.floor((actInnerW - themeGap * 2) / 3);
+    /* Anchor theme pills, action row, and keyboard cleanly from bottom of card upward (thumb ergonomic zone!) */
+    var themeY = cardBottom - themeH - 16;
+    var themeGap = 10;
+    var themeW = Math.floor((innerW - themeGap * 2) / 3);
     ui.themeBtns = [];
     for (var i = 0; i < THEMES.length; i++) {
       ui.themeBtns.push({
         index: i,
-        x: actLeft + i * (themeW + themeGap),
+        x: innerLeft + i * (themeW + themeGap),
         y: themeY,
         w: themeW,
         h: themeH
       });
     }
 
-    var cardBottom = themeY + themeH + 18;
-    ui.card = { x: cardX, y: cardTop, w: cardW, h: cardBottom - cardTop };
+    var actY = themeY - gap - actH;
+    var skipW = Math.round(innerW * 0.35);
+    var btnGap = 12;
+    ui.skipBtn = { x: innerLeft, y: actY, w: skipW, h: actH };
+    ui.switchModeBtn = { x: innerLeft + skipW + btnGap, y: actY, w: innerW - skipW - btnGap, h: actH };
 
-    ui.detailBtn = {
-      x: actLeft,
-      y: cardBottom + gap,
-      w: actInnerW,
-      h: ctaH
-    };
+    var kbProbe = buildKeyboardLayout(cx, 0, innerW, keyH);
+    var kbTop = actY - gap - kbProbe.chassis.h;
+    ui.keyboard = buildKeyboardLayout(cx, kbTop, innerW, keyH);
+
+    /* Center the word prompt & pinyin slots gracefully in the upper space between progress bar & keyboard */
+    var upperTop = cardTop + statusH;
+    var upperH = Math.max(minPromptH, kbTop - upperTop);
+    var promptBlockH = compact ? 168 : 190;
+    promptTopY = Math.round(upperTop + Math.max(4, (upperH - promptBlockH) * 0.46));
   }
 
   return {
@@ -200,13 +208,13 @@ export function createScene() {
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
       ctx.fillStyle = theme.textPrimary;
-      drawFittedText(ctx, '无字母盲打键盘', ui.card.x + 6, headerY + (compact ? 18 : 22), 380, compact ? 32 : 36, 24, app.font, '800');
+      drawFittedText(ctx, '无字母盲打键盘', ui.card.x + 8, headerY + (compact ? 18 : 22), 380, compact ? 32 : 36, 24, app.font, '800');
       ctx.textAlign = 'right';
       ctx.fillStyle = theme.textSecondary;
-      drawFittedText(ctx, '每轮 ' + ROUND_SIZE + ' 词', ui.card.x + ui.card.w - 6, headerY + (compact ? 20 : 24), 180, compact ? 22 : 24, 18, app.font, '600');
+      drawFittedText(ctx, '每轮 ' + ROUND_SIZE + ' 词', ui.card.x + ui.card.w - 8, headerY + (compact ? 20 : 24), 180, compact ? 22 : 24, 18, app.font, '600');
 
-      /* Main frosted studio container */
-      fillRoundRect(ctx, ui.card.x, ui.card.y, ui.card.w, ui.card.h, 26);
+      /* Full-screen frosted studio container */
+      fillRoundRect(ctx, ui.card.x, ui.card.y, ui.card.w, ui.card.h, 24);
       ctx.fillStyle = theme.cardBg;
       ctx.fill();
       ctx.strokeStyle = theme.cardBorder;
@@ -217,18 +225,18 @@ export function createScene() {
       var statY = ui.card.y + 37;
       ctx.textAlign = 'left';
       ctx.fillStyle = theme.textPrimary;
-      drawFittedText(ctx, '总分 ' + game.score, ui.card.x + 20, statY, 170, 27, 20, app.font, '800');
+      drawFittedText(ctx, '总分 ' + game.score, ui.card.x + 18, statY, 170, 27, 20, app.font, '800');
 
       ctx.textAlign = 'center';
       ctx.fillStyle = theme.textSecondary;
-      drawFittedText(ctx, '本轮 ' + game.wordResults.length + ' / ' + ROUND_SIZE, ui.card.x + 266, statY, 148, 23, 18, app.font, '600');
+      drawFittedText(ctx, '本轮 ' + game.wordResults.length + ' / ' + ROUND_SIZE, ui.card.x + 276, statY, 148, 23, 18, app.font, '600');
 
       var sndLabel = '键音 · ' + KEY_SOUNDS[game.soundIndex].label.slice(0, 2);
       drawPillButton(ctx, ui.soundBtn, sndLabel, { radius: 14, fontSize: 20 }, app.font);
       drawPillButton(ctx, ui.modeTopBtn, (game.mode === '26' ? '26 键 ⇄' : '9 键 ⇄'), { active: true, radius: 14, fontSize: 21 }, app.font);
 
       /* 15-word progress dashes */
-      drawProgressDashes(ctx, ui.card.x + 20, ui.card.y + 72, ui.card.w - 40);
+      drawProgressDashes(ctx, ui.card.x + 18, ui.card.y + 72, ui.card.w - 36);
 
       /* Centerpiece word + slots */
       drawWordPromptAndSlots(ctx, cx, promptTopY, ui.card.w, app.font, compact);

@@ -1,5 +1,5 @@
-import { DESIGN_W, drawFittedText } from '../safe-layout.js';
-import { KEY_SOUNDS } from '../audio-bank.js';
+import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=3';
+import { KEY_SOUNDS } from '../audio-bank.js?v=3';
 import {
   THEMES,
   WORD_PACKS,
@@ -25,7 +25,7 @@ import {
   drawPillButton,
   drawEffects,
   drawCompletionCard
-} from '../blind-keyboard.js';
+} from '../blind-keyboard.js?v=3';
 
 export function prepareScene() {
   return Promise.resolve();
@@ -46,45 +46,53 @@ export function createScene() {
     themeBtns: [],
     summaryBtns: {}
   };
-  var topY = 24;
+  var topY = 14;
   var promptTopY = 300;
   var compact = false;
 
   function computeLayout() {
     if (!app) return;
-    var cx = (app.viewW || DESIGN_W) / 2;
+    var vw = app.viewW || DESIGN_W;
+    var cx = vw / 2;
     var sa = app.regions ? app.regions.safeArea : app.box;
     var availW = Math.max(360, sa.right - sa.left);
-    var availH = Math.max(700, sa.bottom - sa.top);
+    var availH = Math.max(660, sa.bottom - sa.top);
 
-    var cardW = Math.min(688, Math.max(540, Math.floor(availW - 8)));
+    var cardW = Math.min(vw - 12, Math.max(540, Math.floor(availW - 4)));
     var leftX = Math.round(cx - cardW / 2);
+    var innerW = cardW - 14;
+    var innerLeft = Math.round(cx - innerW / 2);
 
     compact = availH < 1180;
-    var navH = compact ? 54 : 60;
-    var packH = compact ? 52 : 58;
-    var sndH = compact ? 48 : 54;
+    var navH = compact ? 52 : 58;
+    var packH = compact ? 50 : 56;
+    var sndH = compact ? 46 : 52;
     var gapSm = compact ? 10 : 12;
-    var statusH = compact ? 74 : 84;
-    var promptH = compact ? 170 : 198;
-    var actH = compact ? 72 : 84;
-    var themeH = compact ? 58 : 70;
+    var statusH = compact ? 70 : 78;
+    var minPromptH = compact ? 166 : 192;
+    var actH = compact ? 72 : 82;
+    var themeH = compact ? 58 : 68;
 
-    var fixedNonKeyH = navH + packH + sndH + statusH + promptH + actH + themeH + gapSm * 6 + 76;
-    var roomFor3KeyRows = availH - fixedNonKeyH;
-    var keyH = Math.max(66, Math.min(100, Math.floor((roomFor3KeyRows - 22) / 3)));
+    var topChromeH = navH + gapSm + packH + gapSm + sndH + gapSm;
+    var maxKeyArea = availH - topChromeH - statusH - minPromptH - gapSm * 3 - actH - themeH - 76;
+    var keyH = Math.max(66, Math.min(108, Math.floor((maxKeyArea - 22) / 3)));
 
-    var kbProbe = buildKeyboardLayout(cx, 0, cardW - 22, keyH);
-    var totalH = navH + gapSm + packH + gapSm + sndH + gapSm + statusH + promptH + kbProbe.chassis.h + gapSm + actH + gapSm + themeH + 18;
-
-    var freeY = Math.max(0, availH - totalH);
-    topY = Math.round(sa.top + freeY * 0.5);
+    topY = Math.round(sa.top + 6);
+    var cardTop = topY + topChromeH;
+    var cardBottom = Math.round(sa.bottom - 6);
+    var maxCardH = Math.min(availH - topChromeH - 12, 1180);
+    if (cardBottom - cardTop > maxCardH) {
+      var extra = (cardBottom - cardTop) - maxCardH;
+      topY += Math.round(extra * 0.45);
+      cardTop = topY + topChromeH;
+      cardBottom = cardTop + maxCardH;
+    }
 
     ui.backBtn = { x: leftX, y: topY, w: 124, h: navH };
     ui.modeTopBtn = { x: leftX + cardW - 156, y: topY, w: 156, h: navH };
 
     var packY = topY + navH + gapSm;
-    var pGap = 10;
+    var pGap = 8;
     var pW = Math.floor((cardW - pGap * 3) / 4);
     ui.packBtns = [];
     for (var i = 0; i < WORD_PACKS.length; i++) {
@@ -92,39 +100,40 @@ export function createScene() {
     }
 
     var sndY = packY + packH + gapSm;
-    var sGap = 10;
+    var sGap = 8;
     var sW = Math.floor((cardW - sGap * 2) / 3);
     ui.soundBtns = [];
     for (var s = 0; s < KEY_SOUNDS.length; s++) {
       ui.soundBtns.push({ index: s, x: leftX + s * (sW + sGap), y: sndY, w: sW, h: sndH });
     }
 
-    var cardTop = sndY + sndH + gapSm;
-    promptTopY = cardTop + statusH;
+    ui.card = { x: leftX, y: cardTop, w: cardW, h: cardBottom - cardTop };
 
-    var kbTop = promptTopY + promptH;
-    ui.keyboard = buildKeyboardLayout(cx, kbTop, cardW - 22, keyH);
-
-    var actY = ui.keyboard.chassis.y + ui.keyboard.chassis.h + gapSm;
-    var actInnerW = cardW - 22;
-    var actLeft = Math.round(cx - actInnerW / 2);
-    var aGap = 12;
-    var btnW1 = Math.floor((actInnerW - aGap * 2) * 0.28);
-    var btnW2 = Math.floor((actInnerW - aGap * 2) * 0.44);
-    var btnW3 = actInnerW - aGap * 2 - btnW1 - btnW2;
-    ui.skipBtn = { x: actLeft, y: actY, w: btnW1, h: actH };
-    ui.switchModeBtn = { x: actLeft + btnW1 + aGap, y: actY, w: btnW2, h: actH };
-    ui.resetBtn = { x: actLeft + btnW1 + btnW2 + aGap * 2, y: actY, w: btnW3, h: actH };
-
-    var themeY = actY + actH + gapSm;
-    var tGap = 12;
-    var tW = Math.floor((actInnerW - tGap * 2) / 3);
+    var themeY = cardBottom - themeH - 14;
+    var tGap = 10;
+    var tW = Math.floor((innerW - tGap * 2) / 3);
     ui.themeBtns = [];
     for (var t = 0; t < THEMES.length; t++) {
-      ui.themeBtns.push({ index: t, x: actLeft + t * (tW + tGap), y: themeY, w: tW, h: themeH });
+      ui.themeBtns.push({ index: t, x: innerLeft + t * (tW + tGap), y: themeY, w: tW, h: themeH });
     }
 
-    ui.card = { x: leftX, y: cardTop, w: cardW, h: (themeY + themeH + 18) - cardTop };
+    var actY = themeY - gapSm - actH;
+    var aGap = 10;
+    var btnW1 = Math.floor((innerW - aGap * 2) * 0.27);
+    var btnW2 = Math.floor((innerW - aGap * 2) * 0.46);
+    var btnW3 = innerW - aGap * 2 - btnW1 - btnW2;
+    ui.skipBtn = { x: innerLeft, y: actY, w: btnW1, h: actH };
+    ui.switchModeBtn = { x: innerLeft + btnW1 + aGap, y: actY, w: btnW2, h: actH };
+    ui.resetBtn = { x: innerLeft + btnW1 + btnW2 + aGap * 2, y: actY, w: btnW3, h: actH };
+
+    var kbProbe = buildKeyboardLayout(cx, 0, innerW, keyH);
+    var kbTop = actY - gapSm - kbProbe.chassis.h;
+    ui.keyboard = buildKeyboardLayout(cx, kbTop, innerW, keyH);
+
+    var upperTop = cardTop + statusH;
+    var upperH = Math.max(minPromptH, kbTop - upperTop);
+    var promptBlockH = compact ? 166 : 188;
+    promptTopY = Math.round(upperTop + Math.max(4, (upperH - promptBlockH) * 0.46));
   }
 
   return {
@@ -241,7 +250,7 @@ export function createScene() {
         }, app.font);
       }
 
-      fillRoundRect(ctx, ui.card.x, ui.card.y, ui.card.w, ui.card.h, 26);
+      fillRoundRect(ctx, ui.card.x, ui.card.y, ui.card.w, ui.card.h, 24);
       ctx.fillStyle = theme.cardBg;
       ctx.fill();
       ctx.strokeStyle = theme.cardBorder;
@@ -252,13 +261,13 @@ export function createScene() {
       var best = app.store ? (game.mode === '9' ? app.store.bestScore9 : app.store.bestScore26) : 0;
       ctx.textAlign = 'left';
       ctx.fillStyle = theme.textPrimary;
-      drawFittedText(ctx, '总分 ' + game.score + '   ·   最高 ' + best, ui.card.x + 20, statY, 370, compact ? 24 : 26, 19, app.font, '700');
+      drawFittedText(ctx, '总分 ' + game.score + '   ·   最高 ' + best, ui.card.x + 18, statY, 370, compact ? 24 : 26, 19, app.font, '700');
       ctx.textAlign = 'right';
       ctx.fillStyle = theme.textSecondary;
       var accTxt = game.totalKeys > 0 ? ('命中率 ' + Math.round((game.perfectKeys / game.totalKeys) * 100) + '%  ·  ') : '';
-      drawFittedText(ctx, accTxt + game.wordResults.length + ' / ' + ROUND_SIZE + ' 词', ui.card.x + ui.card.w - 20, statY, 270, compact ? 20 : 22, 16, app.font, '600');
+      drawFittedText(ctx, accTxt + game.wordResults.length + ' / ' + ROUND_SIZE + ' 词', ui.card.x + ui.card.w - 18, statY, 270, compact ? 20 : 22, 16, app.font, '600');
 
-      drawProgressDashes(ctx, ui.card.x + 20, ui.card.y + 58, ui.card.w - 40);
+      drawProgressDashes(ctx, ui.card.x + 18, ui.card.y + 58, ui.card.w - 36);
 
       drawWordPromptAndSlots(ctx, cx, promptTopY, ui.card.w, app.font, compact);
 

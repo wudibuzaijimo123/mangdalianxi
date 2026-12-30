@@ -1,5 +1,5 @@
-import { DESIGN_W, drawFittedText } from './safe-layout.js';
-import { KEY_SOUNDS } from './audio-bank.js';
+import { DESIGN_W, drawFittedText } from './safe-layout.js?v=3';
+import { KEY_SOUNDS } from './audio-bank.js?v=3';
 
 export const ROUND_SIZE = 15;
 

@@ -1,4 +1,4 @@
-import { pointerToCanvasUV } from './pointer-coordinates.js';
+import { pointerToCanvasUV } from './pointer-coordinates.js?v=3';
 import {
   DESIGN_W,
   resolveSafeRegions,
@@ -7,10 +7,10 @@ import {
   isPointInteractiveInRegions,
   placeCenteredHitboxInRegions,
   drawFittedText
-} from './safe-layout.js';
-import { createCloudProgress } from './cloud-progress.js';
-import { createAudioBank } from './audio-bank.js';
-import { createScene as createFeedScene } from './scenes/feed.js';
+} from './safe-layout.js?v=3';
+import { createCloudProgress } from './cloud-progress.js?v=3';
+import { createAudioBank } from './audio-bank.js?v=3';
+import { createScene as createFeedScene } from './scenes/feed.js?v=3';
 
 var canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
@@ -25,8 +25,8 @@ var viewH = 1280;
 
 function getViewportCSS() {
   var vv = window.visualViewport;
-  var w = Math.max(240, Math.round((vv && vv.width) || window.innerWidth || 390));
-  var h = Math.max(360, Math.round((vv && vv.height) || window.innerHeight || 844));
+  var w = Math.max(240, Math.round((vv && vv.width) || window.innerWidth || document.documentElement.clientWidth || 390));
+  var h = Math.max(360, Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 844));
   return { w: w, h: h };
 }
 
@@ -39,15 +39,15 @@ function applyCanvasSize() {
   if (canvas.height !== nextH) canvas.height = nextH;
 
   var aspect = vp.h / vp.w;
-  if (aspect >= 1.28) {
-    /* Portrait mobile / narrow window: ALWAYS fill 100% width with viewW = 720 so keys are maximally wide! */
+  if (aspect >= 1.15) {
+    /* Portrait mobile / WeChat / Safari: fill 100% of screen width AND full dynamic height! */
     viewW = DESIGN_W;
     viewH = Math.round(DESIGN_W * aspect);
     scale = canvas.width / viewW;
     ox = 0;
-    oy = (canvas.height - viewH * scale) / 2;
+    oy = 0;
   } else {
-    /* Landscape desktop / tablet / wide window: center sleek portrait board at full height */
+    /* Landscape PC / tablet: center crisp portrait board filling full height */
     viewW = DESIGN_W;
     viewH = 1220;
     scale = Math.min(canvas.width / viewW, canvas.height / viewH);
@@ -71,7 +71,7 @@ function pointerToDesign(e) {
 
 applyCanvasSize();
 
-var fontFamily = '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", sans-serif';
+var fontFamily = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Hiragino Sans GB", sans-serif';
 if (typeof dy !== 'undefined' && typeof dy.loadFont === 'function') {
   var loadedFamily = dy.loadFont('fonts/NotoSansSC-Subset.ttf');
   if (loadedFamily) fontFamily = loadedFamily + ', ' + fontFamily;
@@ -135,7 +135,7 @@ function refreshLayout() {
 
 function preloadDetailModule() {
   if (!detailModulePromise) {
-    detailModulePromise = import('./scenes/detail.js');
+    detailModulePromise = import('./scenes/detail.js?v=3');
   }
   return detailModulePromise;
 }
@@ -201,6 +201,7 @@ store.start();
 window.addEventListener('resize', refreshLayout);
 window.addEventListener('orientationchange', function () {
   setTimeout(refreshLayout, 80);
+  setTimeout(refreshLayout, 250);
 });
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', refreshLayout);
@@ -213,7 +214,7 @@ document.addEventListener('visibilitychange', function () {
   }
 });
 
-/* Zero-latency multi-thumb touchstart for iOS/Android rapid blind-typing (supports two-thumb rollover) */
+/* Zero-latency multi-thumb touchstart for iOS/Android rapid blind-typing (two-thumb rollover) */
 var lastTouchHandledAt = 0;
 
 canvas.addEventListener('touchstart', function (e) {
@@ -236,6 +237,11 @@ canvas.addEventListener('touchstart', function (e) {
     currentScene.render(ctx);
   }
 }, { passive: false });
+
+/* Extra iOS WeChat WKWebView audio unlock on touchend/click */
+canvas.addEventListener('touchend', function () {
+  audio.unlock();
+}, { passive: true });
 
 canvas.addEventListener('touchmove', function (e) {
   if (e.cancelable) e.preventDefault();
