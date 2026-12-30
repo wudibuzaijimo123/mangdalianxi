@@ -1,4 +1,4 @@
-import { pointerToCanvasUV } from './pointer-coordinates.js?v=9';
+import { pointerToCanvasUV } from './pointer-coordinates.js?v=10';
 import {
   DESIGN_W,
   resolveSafeRegions,
@@ -7,12 +7,12 @@ import {
   isPointInteractiveInRegions,
   placeCenteredHitboxInRegions,
   drawFittedText
-} from './safe-layout.js?v=9';
-import { createCloudProgress } from './cloud-progress.js?v=9';
-import { createAudioBank } from './audio-bank.js?v=9';
-import { createPkManager } from './pk-manager.js?v=9';
-import { resetRound, startPkRoundClock, game } from './blind-keyboard.js?v=9';
-import { createScene as createFeedScene } from './scenes/feed.js?v=9';
+} from './safe-layout.js?v=10';
+import { createCloudProgress } from './cloud-progress.js?v=10';
+import { createAudioBank } from './audio-bank.js?v=10';
+import { createPkManager } from './pk-manager.js?v=10';
+import { resetRound, startPkRoundClock, game } from './blind-keyboard.js?v=10';
+import { createScene as createFeedScene } from './scenes/feed.js?v=10';
 
 var canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
@@ -153,7 +153,7 @@ function refreshLayout() {
 
 function preloadDetailModule() {
   if (!detailModulePromise) {
-    detailModulePromise = import('./scenes/detail.js?v=9');
+    detailModulePromise = import('./scenes/detail.js?v=10');
   }
   return detailModulePromise;
 }
@@ -284,6 +284,19 @@ canvas.addEventListener('pointerdown', function (e) {
       currentScene.onPointer(evName, p, e);
     }
   }, { passive: true });
+});
+
+/* Physical PC keyboard input (works even if Windows Chinese IME is active via e.code!) */
+window.addEventListener('keydown', function (e) {
+  if (!e || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  audio.unlock();
+  if (currentScene && typeof currentScene.onKeyDown === 'function') {
+    var handled = currentScene.onKeyDown(e);
+    if (handled) {
+      e.preventDefault();
+      currentScene.render(ctx);
+    }
+  }
 });
 
 /* Auto-join PK room if opened via ?pk=1234 invite link */

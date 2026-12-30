@@ -1,6 +1,6 @@
-import { DESIGN_W, drawFittedText } from './safe-layout.js?v=9';
-import { KEY_SOUNDS } from './audio-bank.js?v=9';
-import { computePkScore } from './pk-manager.js?v=9';
+import { DESIGN_W, drawFittedText } from './safe-layout.js?v=10';
+import { KEY_SOUNDS } from './audio-bank.js?v=10';
+import { computePkScore } from './pk-manager.js?v=10';
 
 export const ROUND_SIZE = 15;
 

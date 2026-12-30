@@ -1,5 +1,5 @@
-import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=9';
-import { KEY_SOUNDS } from '../audio-bank.js?v=9';
+import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=10';
+import { KEY_SOUNDS } from '../audio-bank.js?v=10';
 import {
   THEMES,
   ROUND_SIZE,
@@ -13,6 +13,7 @@ import {
   skipWord,
   resetRound,
   openLeaderboard,
+  closeLeaderboard,
   pressKey,
   pressBackspace,
   updateGame,
@@ -28,8 +29,8 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=9';
-import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=9';
+} from '../blind-keyboard.js?v=10';
+import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=10';
 
 export function createScene() {
   var app = null;
@@ -147,6 +148,89 @@ export function createScene() {
     update: function (dt) {
       updateGame(dt);
       return true;
+    },
+    onKeyDown: function (e) {
+      if (!app) return false;
+      var code = e.code || '';
+      var key = e.key || '';
+
+      /* Close leaderboard with Escape */
+      if (game.showLeaderboard) {
+        if (code === 'Escape') { closeLeaderboard(); return true; }
+        return false;
+      }
+
+      /* Home screen shortcuts: Enter -> Solo */
+      if (game.showHome) {
+        if (code === 'Enter' || code === 'Space') { game.showHome = false; return true; }
+        return false;
+      }
+
+      /* PK overlay keyboard shortcuts (4-digit room code entry, Enter to join/ready, Esc to exit) */
+      if (app.pk && app.pk.state.active && app.pk.state.phase !== 'playing') {
+        var pk = app.pk;
+        if (pk.state.phase === 'countdown') return true;
+        if (code === 'Escape') { pk.leavePk(); game.showHome = true; return true; }
+        if (pk.state.phase === 'lobby' && !pk.state.roomCode) {
+          var dm = code.match(/^(?:Digit|Numpad)(\d)$/);
+          if (dm && pk.state.inputCode.length < 4) {
+            pk.state.inputCode += dm[1];
+            return true;
+          }
+          if (code === 'Backspace' && pk.state.inputCode.length > 0) {
+            pk.state.inputCode = pk.state.inputCode.slice(0, -1);
+            return true;
+          }
+          if ((code === 'Enter' || code === 'NumpadEnter') && pk.state.inputCode.length === 4) {
+            pk.joinRoom(pk.state.inputCode);
+            return true;
+          }
+          return false;
+        }
+        if (pk.state.phase === 'lobby' && pk.state.roomCode && (code === 'Enter' || code === 'Space')) {
+          pk.toggleReady();
+          return true;
+        }
+        return false;
+      }
+
+      /* Active typing: Solo or Live PK */
+      if (game.roundComplete && !(app.pk && app.pk.state.active)) {
+        if (code === 'Enter' || code === 'Space') { resetRound(); return true; }
+        return false;
+      }
+
+      if (code === 'Backspace') {
+        pressBackspace(ui.keyboard ? ui.keyboard.backspace : null, app);
+        return true;
+      }
+      if (code === 'Tab' && !(app.pk && app.pk.state.active)) {
+        skipWord(app.audio);
+        return true;
+      }
+
+      var targetId = null;
+      if (game.mode === '26') {
+        var lm = code.match(/^Key([A-Z])$/);
+        if (lm) targetId = lm[1].toLowerCase();
+        else if (/^[a-zA-Z]$/.test(key)) targetId = key.toLowerCase();
+      } else {
+        var nm = code.match(/^(?:Digit|Numpad)([1-9])$/);
+        if (nm) targetId = nm[1];
+        else if (/^[1-9]$/.test(key)) targetId = key;
+      }
+
+      if (targetId && ui.keyboard) {
+        var keyRect = null;
+        for (var i = 0; i < ui.keyboard.keys.length; i++) {
+          if (ui.keyboard.keys[i].id === targetId) { keyRect = ui.keyboard.keys[i]; break; }
+        }
+        if (keyRect) {
+          pressKey(targetId, keyRect, app);
+          return true;
+        }
+      }
+      return false;
     },
     onPointer: function (type, p) {
       if (type !== 'pointerdown' || !p || !app) return;

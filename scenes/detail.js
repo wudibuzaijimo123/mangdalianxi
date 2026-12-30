@@ -1,5 +1,5 @@
-import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=9';
-import { KEY_SOUNDS } from '../audio-bank.js?v=9';
+import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=10';
+import { KEY_SOUNDS } from '../audio-bank.js?v=10';
 import {
   THEMES,
   WORD_PACKS,
@@ -15,6 +15,7 @@ import {
   skipWord,
   resetRound,
   openLeaderboard,
+  closeLeaderboard,
   pressKey,
   pressBackspace,
   updateGame,
@@ -30,8 +31,8 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=9';
-import { drawPkOverlay, handlePkTap } from '../pk-ui.js?v=9';
+} from '../blind-keyboard.js?v=10';
+import { drawPkOverlay, handlePkTap } from '../pk-ui.js?v=10';
 
 export function prepareScene() {
   return Promise.resolve();
@@ -160,6 +161,48 @@ export function createScene() {
     update: function (dt) {
       updateGame(dt);
       return true;
+    },
+    onKeyDown: function (e) {
+      if (!app) return false;
+      var code = e.code || '';
+      var key = e.key || '';
+      if (game.showLeaderboard) {
+        if (code === 'Escape') { closeLeaderboard(); return true; }
+        return false;
+      }
+      if (game.roundComplete) {
+        if (code === 'Enter' || code === 'Space') { resetRound(); return true; }
+        return false;
+      }
+      if (code === 'Backspace') {
+        pressBackspace(ui.keyboard ? ui.keyboard.backspace : null, app);
+        return true;
+      }
+      if (code === 'Tab') {
+        skipWord(app.audio);
+        return true;
+      }
+      var targetId = null;
+      if (game.mode === '26') {
+        var lm = code.match(/^Key([A-Z])$/);
+        if (lm) targetId = lm[1].toLowerCase();
+        else if (/^[a-zA-Z]$/.test(key)) targetId = key.toLowerCase();
+      } else {
+        var nm = code.match(/^(?:Digit|Numpad)([1-9])$/);
+        if (nm) targetId = nm[1];
+        else if (/^[1-9]$/.test(key)) targetId = key;
+      }
+      if (targetId && ui.keyboard) {
+        var keyRect = null;
+        for (var i = 0; i < ui.keyboard.keys.length; i++) {
+          if (ui.keyboard.keys[i].id === targetId) { keyRect = ui.keyboard.keys[i]; break; }
+        }
+        if (keyRect) {
+          pressKey(targetId, keyRect, app);
+          return true;
+        }
+      }
+      return false;
     },
     onPointer: function (type, p) {
       if (type !== 'pointerdown' || !p || !app) return;

@@ -1,4 +1,4 @@
-import { createMqttClient } from './mqtt-mini.js?v=9';
+import { createMqttClient } from './mqtt-mini.js?v=10';
 
 const TOPIC_PREFIX = 'mangdalianxi/pk/v1/';
 var msgSeq = 0;
