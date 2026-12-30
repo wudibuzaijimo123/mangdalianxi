@@ -1,4 +1,4 @@
-import { DESIGN_W, drawFittedText } from './safe-layout.js?v=10';
+import { DESIGN_W, drawFittedText } from './safe-layout.js?v=11';
 import {
   THEMES,
   ROUND_SIZE,
@@ -13,7 +13,7 @@ import {
   hitTest,
   drawFullBleedBackground,
   drawPillButton
-} from './blind-keyboard.js?v=10';
+} from './blind-keyboard.js?v=11';
 
 export function drawHomeModeOverlay(ctx, app, out) {
   var theme = getTheme();
@@ -464,8 +464,8 @@ export function drawPkOverlay(ctx, app, out) {
   }
 
   /* ---- LOBBY STATE B: INSIDE ROOM WAITING FOR OPPONENT & READY ---- */
-  var statusLabel = pk.netStatus === 'connected' ? ('🟢 实时大厅在线 (' + (pk.railCount || 1) + '通道)')
-    : pk.netStatus === 'connecting' ? '🟡 正在连接实时大厅...'
+  var statusLabel = pk.netStatus === 'connected' ? '🟢 专属高速服务器在线'
+    : pk.netStatus === 'connecting' ? '🟡 正在连接专属高速服务器...'
     : pk.netStatus === 'reconnecting' ? '🟡 网络重连中...' : '🔴 连接异常';
 
   ctx.textAlign = 'center';

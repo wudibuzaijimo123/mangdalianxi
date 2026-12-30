@@ -1,6 +1,5 @@
-import { createMqttClient } from './mqtt-mini.js?v=10';
+import { createWsRelay } from './ws-relay.js?v=11';
 
-const TOPIC_PREFIX = 'mangdalianxi/pk/v1/';
 var msgSeq = 0;
 
 function genClientId() {
@@ -30,7 +29,7 @@ export function computePkScore(accuracy, kps) {
 
 export function createPkManager(callbacks) {
   var myId = genClientId();
-  var mqtt = null;
+  var relay = null;
   var heartbeatTimer = null;
   var countdownTimer = null;
 
@@ -80,12 +79,8 @@ export function createPkManager(callbacks) {
     if (callbacks && typeof callbacks.onUpdate === 'function') callbacks.onUpdate(state);
   }
 
-  function topic() {
-    return TOPIC_PREFIX + state.roomCode;
-  }
-
   function sendPacket(type, extra) {
-    if (!mqtt || !mqtt.connected || !state.roomCode) return;
+    if (!relay || !relay.connected || !state.roomCode) return;
     msgSeq += 1;
     var msg = Object.assign({
       mid: myId + '_' + msgSeq,
@@ -102,7 +97,7 @@ export function createPkManager(callbacks) {
       stats: state.me,
       ts: Date.now()
     }, extra || {});
-    mqtt.publish(topic(), msg);
+    relay.publish(state.roomCode, msg);
   }
 
   function startCountdown(seed, packIndex, matchId) {
@@ -170,10 +165,12 @@ export function createPkManager(callbacks) {
     }, 250);
   }
 
-  function handleIncoming(msgTopic, raw) {
-    if (msgTopic !== topic()) return;
-    var msg = null;
-    try { msg = JSON.parse(raw); } catch (_) { return; }
+  function handleIncoming(msgRoom, rawOrObj) {
+    if (msgRoom && state.roomCode && msgRoom !== state.roomCode) return;
+    var msg = (rawOrObj && typeof rawOrObj === 'object') ? rawOrObj : null;
+    if (!msg) {
+      try { msg = JSON.parse(rawOrObj); } catch (_) { return; }
+    }
     if (!msg || msg.from === myId) return;
 
     /* Detect opponent joining */
@@ -258,28 +255,27 @@ export function createPkManager(callbacks) {
     state.oppId = '';
     state.noticeText = isHost ? '房间已创建！选好输入法后等待好友加入，双方都准备即开局' : '正在加入房间 ' + state.roomCode + '...';
 
-    mqtt = createMqttClient({
-      clientId: myId,
-      onStatus: function (st, railsUp) {
+    relay = createWsRelay({
+      onStatus: function (st) {
         state.netStatus = st;
-        state.railCount = railsUp || 0;
+        state.railCount = st === 'connected' ? 1 : 0;
         if (st === 'connected') {
           state.noticeText = state.isHost
-            ? (state.oppJoined ? '对手已就位！双方选好输入法并点准备即开局' : '已连上实时大厅，等待对手加入房间 ' + state.roomCode)
-            : (state.oppJoined ? '已进入房间！双方选好输入法并点准备即开局' : '已连上实时大厅，等待房间 ' + state.roomCode + ' 对手加入...');
+            ? (state.oppJoined ? '对手已就位！双方选好输入法并点准备即开局' : '已连上专属高速服，等待对手加入房间 ' + state.roomCode)
+            : (state.oppJoined ? '已进入房间！双方选好输入法并点准备即开局' : '已连上专属高速服，等待房间 ' + state.roomCode + ' 对手加入...');
         } else if (st === 'error') {
-          state.noticeText = '网络连接不稳定，请检查网络或刷新重试';
+          state.noticeText = '网络连接不稳定，正在自动重连...';
         }
         notify();
       },
       onConnect: function () {
-        mqtt.subscribe(topic());
-        setTimeout(function () { sendPacket('hello'); }, 150);
-        setTimeout(function () { sendPacket('hello'); }, 650);
+        relay.join(state.roomCode);
+        setTimeout(function () { sendPacket('hello'); }, 40);
+        setTimeout(function () { sendPacket('hello'); }, 300);
       },
       onMessage: handleIncoming
     });
-    mqtt.connect();
+    relay.connect();
 
     heartbeatTimer = setInterval(function () {
       if (!state.active) return;
@@ -291,7 +287,7 @@ export function createPkManager(callbacks) {
         state.noticeText = '对手连接超时，等待重新加入...';
         notify();
       }
-      if (mqtt && mqtt.connected) {
+      if (relay && relay.connected) {
         if (state.phase === 'lobby' && state.oppJoined && state.myReady && state.oppReady) {
           tryLaunchIfBothReady();
         }
@@ -304,12 +300,12 @@ export function createPkManager(callbacks) {
   function cleanupNet() {
     if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
     if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
-    if (mqtt) {
+    if (relay) {
       try {
-        if (mqtt.connected && state.roomCode) sendPacket('leave');
+        if (relay.connected && state.roomCode) sendPacket('leave');
       } catch (_) {}
-      mqtt.disconnect();
-      mqtt = null;
+      relay.disconnect();
+      relay = null;
     }
   }
 
@@ -429,7 +425,7 @@ export function createPkManager(callbacks) {
   /* Cleanly notify peer on tab close */
   if (typeof window !== 'undefined') {
     window.addEventListener('pagehide', function () {
-      if (mqtt && mqtt.connected && state.roomCode) {
+      if (relay && relay.connected && state.roomCode) {
         sendPacket('leave');
       }
     });
