@@ -1,5 +1,5 @@
-import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=8';
-import { KEY_SOUNDS } from '../audio-bank.js?v=8';
+import { DESIGN_W, drawFittedText } from '../safe-layout.js?v=9';
+import { KEY_SOUNDS } from '../audio-bank.js?v=9';
 import {
   THEMES,
   ROUND_SIZE,
@@ -28,8 +28,8 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=8';
-import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=8';
+} from '../blind-keyboard.js?v=9';
+import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=9';
 
 export function createScene() {
   var app = null;

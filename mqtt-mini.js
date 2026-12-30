@@ -1,4 +1,8 @@
-/* Minimal self-contained MQTT 3.1.1 over WebSocket (WSS) client — zero external CDN dependencies */
+/* Parallel Multi-Rail MQTT 3.1.1 over WebSocket (WSS) client
+   Connects to multiple public WSS brokers simultaneously to eliminate:
+   1. Single-broker timeout stalls (connects as fast as the quickest broker, ~300ms)
+   2. Split-brain where Player A lands on broker-cn and Player B falls back to broker-global
+   Publishes on all connected rails and deduplicates received messages by packet/content. */
 
 const encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
 const decoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
@@ -78,33 +82,19 @@ function buildPublish(topic, payloadStr) {
   return concatBytes([new Uint8Array([0x30].concat(rem)), vh, pl]);
 }
 
-export function createMqttClient(opts) {
-  var urls = (opts && opts.urls) || [
-    'wss://broker-cn.emqx.io:8084/mqtt',
-    'wss://broker.emqx.io:8084/mqtt'
-  ];
-  var clientId = (opts && opts.clientId) || ('mdpk_' + Math.random().toString(36).slice(2, 10));
-  var onConnect = opts && opts.onConnect;
-  var onMessage = opts && opts.onMessage;
-  var onStatus = opts && opts.onStatus;
-
+function createSingleRail(url, clientId, hooks) {
   var ws = null;
-  var urlIdx = 0;
   var connected = false;
-  var closedByUser = false;
+  var closed = false;
   var pingTimer = null;
-  var connectTimer = null;
+  var retryTimer = null;
   var pktId = 1;
   var rxBuf = new Uint8Array(0);
-  var pendingSubs = [];
-
-  function setStatus(s) {
-    if (typeof onStatus === 'function') onStatus(s);
-  }
+  var subs = [];
 
   function clearTimers() {
     if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
-    if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
   }
 
   function sendRaw(bytes) {
@@ -127,22 +117,19 @@ export function createMqttClient(opts) {
         mult *= 128;
         if ((b & 0x80) === 0) { complete = true; break; }
       }
-      if (!complete) return;
-      if (rxBuf.length < pos + remLen) return;
+      if (!complete || rxBuf.length < pos + remLen) return;
 
       var body = rxBuf.subarray(pos, pos + remLen);
       rxBuf = rxBuf.subarray(pos + remLen);
-
       var pktType = (header >> 4) & 0x0f;
+
       if (pktType === 2) { // CONNACK
         if (body.length >= 2 && body[1] === 0) {
           connected = true;
-          if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
-          setStatus('connected');
-          for (var i = 0; i < pendingSubs.length; i++) {
-            sendRaw(buildSubscribe(pktId++, pendingSubs[i]));
+          for (var i = 0; i < subs.length; i++) {
+            sendRaw(buildSubscribe(pktId++, subs[i]));
           }
-          if (typeof onConnect === 'function') onConnect();
+          if (hooks.onRailConnected) hooks.onRailConnected(rail);
         }
       } else if (pktType === 3) { // PUBLISH
         if (body.length >= 2) {
@@ -151,42 +138,24 @@ export function createMqttClient(opts) {
           var qos = (header >> 1) & 0x03;
           var pOff = 2 + tLen + (qos > 0 ? 2 : 0);
           var msg = utf8Decode(body.subarray(pOff));
-          if (typeof onMessage === 'function') onMessage(topic, msg);
+          if (hooks.onMessage) hooks.onMessage(topic, msg);
         }
       }
     }
   }
 
-  function tryNextUrl() {
-    if (closedByUser) return;
+  function open() {
+    if (closed) return;
     clearTimers();
-    if (ws) {
-      try { ws.onclose = null; ws.onerror = null; ws.close(); } catch (_) {}
-      ws = null;
-    }
-    var url = urls[urlIdx % urls.length];
-    urlIdx++;
     connected = false;
     rxBuf = new Uint8Array(0);
-    setStatus('connecting');
-
     try {
       ws = new WebSocket(url, 'mqtt');
       ws.binaryType = 'arraybuffer';
     } catch (_) {
-      setStatus('error');
+      scheduleRetry();
       return;
     }
-
-    connectTimer = setTimeout(function () {
-      if (!connected && !closedByUser) {
-        if (urlIdx < urls.length * 2) {
-          tryNextUrl();
-        } else {
-          setStatus('error');
-        }
-      }
-    }, 4500);
 
     ws.onopen = function () {
       sendRaw(buildConnect(clientId, 25));
@@ -197,64 +166,153 @@ export function createMqttClient(opts) {
 
     ws.onmessage = function (ev) {
       if (ev.data instanceof ArrayBuffer) {
-        var chunk = new Uint8Array(ev.data);
-        rxBuf = concatBytes([rxBuf, chunk]);
+        rxBuf = concatBytes([rxBuf, new Uint8Array(ev.data)]);
         parseRx();
       }
     };
 
-    ws.onerror = function () {
-      if (!connected && !closedByUser && urlIdx < urls.length * 2) {
-        tryNextUrl();
-      }
-    };
+    ws.onerror = function () {};
 
     ws.onclose = function () {
+      var wasConn = connected;
       connected = false;
       clearTimers();
-      if (!closedByUser) {
-        setStatus('reconnecting');
-        setTimeout(function () {
-          if (!closedByUser) tryNextUrl();
-        }, 1800);
-      }
+      if (wasConn && hooks.onRailClosed) hooks.onRailClosed(rail);
+      if (!closed) scheduleRetry();
     };
   }
 
+  function scheduleRetry() {
+    if (closed || retryTimer) return;
+    retryTimer = setTimeout(function () {
+      retryTimer = null;
+      open();
+    }, 3500);
+  }
+
+  var rail = {
+    url: url,
+    get connected() { return connected; },
+    connect: function () { closed = false; open(); },
+    subscribe: function (topic) {
+      if (subs.indexOf(topic) === -1) subs.push(topic);
+      if (connected) sendRaw(buildSubscribe(pktId++, topic));
+    },
+    publish: function (topic, str) {
+      return connected ? sendRaw(buildPublish(topic, str)) : false;
+    },
+    disconnect: function () {
+      closed = true;
+      connected = false;
+      clearTimers();
+      if (ws) {
+        try {
+          if (ws.readyState === 1) ws.send(new Uint8Array([0xe0, 0x00]));
+          ws.onclose = null;
+          ws.onerror = null;
+          ws.close();
+        } catch (_) {}
+        ws = null;
+      }
+    }
+  };
+  return rail;
+}
+
+export function createMqttClient(opts) {
+  var urls = (opts && opts.urls) || [
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://broker-cn.emqx.io:8084/mqtt',
+    'wss://broker.hivemq.com:8884/mqtt'
+  ];
+  var baseId = (opts && opts.clientId) || ('mdpk_' + Math.random().toString(36).slice(2, 10));
+  var onConnect = opts && opts.onConnect;
+  var onMessage = opts && opts.onMessage;
+  var onStatus = opts && opts.onStatus;
+
+  var rails = [];
+  var pendingSubs = [];
+  var seenMids = [];
+  var seenSet = {};
+  var everConnected = false;
+
+  function connectedCount() {
+    var c = 0;
+    for (var i = 0; i < rails.length; i++) if (rails[i].connected) c++;
+    return c;
+  }
+
+  function emitStatus() {
+    var n = connectedCount();
+    if (typeof onStatus === 'function') {
+      if (n > 0) onStatus('connected', n, rails.length);
+      else onStatus(everConnected ? 'reconnecting' : 'connecting', 0, rails.length);
+    }
+  }
+
+  function handleMsg(topic, raw) {
+    /* Deduplicate across parallel rails via embedded mid */
+    try {
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.mid) {
+        if (seenSet[parsed.mid]) return;
+        seenSet[parsed.mid] = true;
+        seenMids.push(parsed.mid);
+        if (seenMids.length > 300) {
+          var old = seenMids.shift();
+          delete seenSet[old];
+        }
+      }
+    } catch (_) {}
+    if (typeof onMessage === 'function') onMessage(topic, raw);
+  }
+
   function connect() {
-    closedByUser = false;
-    urlIdx = 0;
-    tryNextUrl();
+    disconnect();
+    everConnected = false;
+    emitStatus();
+    for (var i = 0; i < urls.length; i++) {
+      var rail = createSingleRail(urls[i], baseId + '_r' + i, {
+        onRailConnected: function (r) {
+          for (var s = 0; s < pendingSubs.length; s++) r.subscribe(pendingSubs[s]);
+          everConnected = true;
+          emitStatus();
+          if (typeof onConnect === 'function') onConnect();
+        },
+        onRailClosed: function () {
+          emitStatus();
+        },
+        onMessage: handleMsg
+      });
+      rails.push(rail);
+      rail.connect();
+    }
   }
 
   function subscribe(topic) {
     if (pendingSubs.indexOf(topic) === -1) pendingSubs.push(topic);
-    if (connected) sendRaw(buildSubscribe(pktId++, topic));
+    for (var i = 0; i < rails.length; i++) rails[i].subscribe(topic);
   }
 
   function publish(topic, obj) {
-    if (!connected) return false;
     var str = typeof obj === 'string' ? obj : JSON.stringify(obj);
-    return sendRaw(buildPublish(topic, str));
+    var sentAny = false;
+    for (var i = 0; i < rails.length; i++) {
+      if (rails[i].publish(topic, str)) sentAny = true;
+    }
+    return sentAny;
   }
 
   function disconnect() {
-    closedByUser = true;
-    connected = false;
-    clearTimers();
-    if (ws) {
-      try {
-        if (ws.readyState === 1) ws.send(new Uint8Array([0xe0, 0x00]));
-        ws.onclose = null;
-        ws.close();
-      } catch (_) {}
-      ws = null;
-    }
-    setStatus('idle');
+    for (var i = 0; i < rails.length; i++) rails[i].disconnect();
+    rails = [];
+    seenMids = [];
+    seenSet = {};
   }
 
   return {
-    get connected() { return connected; },
+    get connected() { return connectedCount() > 0; },
+    get railCount() { return connectedCount(); },
     connect: connect,
     subscribe: subscribe,
     publish: publish,

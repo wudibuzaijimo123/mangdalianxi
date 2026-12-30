@@ -1,6 +1,7 @@
-import { createMqttClient } from './mqtt-mini.js?v=8';
+import { createMqttClient } from './mqtt-mini.js?v=9';
 
 const TOPIC_PREFIX = 'mangdalianxi/pk/v1/';
+var msgSeq = 0;
 
 function genClientId() {
   return 'p_' + Math.random().toString(36).slice(2, 10);
@@ -37,6 +38,7 @@ export function createPkManager(callbacks) {
     active: false,          // Currently in PK mode (lobby, countdown, playing, or result)
     phase: 'idle',          // 'idle' | 'lobby' | 'countdown' | 'playing' | 'finished'
     netStatus: 'idle',      // 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error'
+    railCount: 0,
     roomCode: '',
     inputCode: '',          // 4-digit keypad input for joining
     isHost: false,
@@ -84,7 +86,9 @@ export function createPkManager(callbacks) {
 
   function sendPacket(type, extra) {
     if (!mqtt || !mqtt.connected || !state.roomCode) return;
+    msgSeq += 1;
     var msg = Object.assign({
+      mid: myId + '_' + msgSeq,
       type: type,
       from: myId,
       room: state.roomCode,
@@ -256,12 +260,13 @@ export function createPkManager(callbacks) {
 
     mqtt = createMqttClient({
       clientId: myId,
-      onStatus: function (st) {
+      onStatus: function (st, railsUp) {
         state.netStatus = st;
+        state.railCount = railsUp || 0;
         if (st === 'connected') {
           state.noticeText = state.isHost
-            ? (state.oppJoined ? '对手已就位！' : '已连上实时大厅，等待对手加入房间 ' + state.roomCode)
-            : (state.oppJoined ? '已进入房间，点「准备开打」开始同步倒计时！' : '已连接，正在呼叫房主...');
+            ? (state.oppJoined ? '对手已就位！双方选好输入法并点准备即开局' : '已连上实时大厅，等待对手加入房间 ' + state.roomCode)
+            : (state.oppJoined ? '已进入房间！双方选好输入法并点准备即开局' : '已连上实时大厅，等待房间 ' + state.roomCode + ' 对手加入...');
         } else if (st === 'error') {
           state.noticeText = '网络连接不稳定，请检查网络或刷新重试';
         }
@@ -269,17 +274,30 @@ export function createPkManager(callbacks) {
       },
       onConnect: function () {
         mqtt.subscribe(topic());
-        setTimeout(function () { sendPacket('hello'); }, 120);
+        setTimeout(function () { sendPacket('hello'); }, 150);
+        setTimeout(function () { sendPacket('hello'); }, 650);
       },
       onMessage: handleIncoming
     });
     mqtt.connect();
 
     heartbeatTimer = setInterval(function () {
-      if (state.active && mqtt && mqtt.connected) {
+      if (!state.active) return;
+      /* Clear stale opponent if silent for >9s in lobby */
+      if (state.phase === 'lobby' && state.oppJoined && state.oppLastSeen > 0 && Date.now() - state.oppLastSeen > 9000) {
+        state.oppJoined = false;
+        state.oppReady = false;
+        state.oppIsHost = false;
+        state.noticeText = '对手连接超时，等待重新加入...';
+        notify();
+      }
+      if (mqtt && mqtt.connected) {
+        if (state.phase === 'lobby' && state.oppJoined && state.myReady && state.oppReady) {
+          tryLaunchIfBothReady();
+        }
         sendPacket(state.oppJoined ? 'hb' : 'hello');
       }
-    }, 1500);
+    }, 1200);
     notify();
   }
 

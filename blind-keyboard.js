@@ -1,6 +1,6 @@
-import { DESIGN_W, drawFittedText } from './safe-layout.js?v=8';
-import { KEY_SOUNDS } from './audio-bank.js?v=8';
-import { computePkScore } from './pk-manager.js?v=8';
+import { DESIGN_W, drawFittedText } from './safe-layout.js?v=9';
+import { KEY_SOUNDS } from './audio-bank.js?v=9';
+import { computePkScore } from './pk-manager.js?v=9';
 
 export const ROUND_SIZE = 15;
 
@@ -787,7 +787,7 @@ export function pressKey(keyId, rect, app) {
       }
       if (app && app.audio) app.audio.playWordClear();
     }
-  } else if (inPkPlaying && (game.totalKeys % 2 === 0)) {
+  } else if (inPkPlaying && (game.totalKeys % 4 === 0)) {
     var live = computeRoundStats();
     app.pk.updateMyProgress({
       wordsDone: game.wordResults.length,

@@ -1,4 +1,4 @@
-import { DESIGN_W, drawFittedText } from './safe-layout.js?v=8';
+import { DESIGN_W, drawFittedText } from './safe-layout.js?v=9';
 import {
   THEMES,
   ROUND_SIZE,
@@ -13,7 +13,7 @@ import {
   hitTest,
   drawFullBleedBackground,
   drawPillButton
-} from './blind-keyboard.js?v=8';
+} from './blind-keyboard.js?v=9';
 
 export function drawHomeModeOverlay(ctx, app, out) {
   var theme = getTheme();
@@ -464,9 +464,9 @@ export function drawPkOverlay(ctx, app, out) {
   }
 
   /* ---- LOBBY STATE B: INSIDE ROOM WAITING FOR OPPONENT & READY ---- */
-  var statusLabel = pk.netStatus === 'connected' ? '🟢 已连上实时大厅'
-    : pk.netStatus === 'connecting' ? '🟡 正在连接实时大厅...'
-    : pk.netStatus === 'reconnecting' ? '🟡 网络重连中...' : '🔴 连接异常';
+  var statusLabel = pk.netStatus === 'connected' ? ('🟢 实时大厅在线 (' + (pk.railCount || 1) + '通道 · v9)')
+    : pk.netStatus === 'connecting' ? '🟡 正在连接实时大厅 (v9)...'
+    : pk.netStatus === 'reconnecting' ? '🟡 网络重连中 (v9)...' : '🔴 连接异常';
 
   ctx.textAlign = 'center';
   ctx.fillStyle = theme.textSecondary;
