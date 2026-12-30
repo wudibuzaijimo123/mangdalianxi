@@ -1,4 +1,4 @@
-import { DESIGN_W, drawFittedText } from './safe-layout.js?v=11';
+import { DESIGN_W, drawFittedText } from './safe-layout.js?v=12';
 import {
   THEMES,
   ROUND_SIZE,
@@ -13,7 +13,7 @@ import {
   hitTest,
   drawFullBleedBackground,
   drawPillButton
-} from './blind-keyboard.js?v=11';
+} from './blind-keyboard.js?v=12';
 
 export function drawHomeModeOverlay(ctx, app, out) {
   var theme = getTheme();
@@ -46,10 +46,14 @@ export function drawHomeModeOverlay(ctx, app, out) {
   ctx.fillStyle = theme.pillActiveText;
   drawFittedText(ctx, '26键 · 9键 · 120词随机', cx, topY + 22, 224, 19, 15, app.font, '700');
 
+  ctx.save();
+  ctx.shadowColor = theme.id === 'ivory' ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.65)';
+  ctx.shadowBlur = 14;
   ctx.fillStyle = theme.textPrimary;
   drawFittedText(ctx, '无字母盲打键盘', cx, topY + (compact ? 84 : 94), cardW, compact ? 48 : 54, 34, app.font, '900');
   ctx.fillStyle = theme.textSecondary;
-  drawFittedText(ctx, '真实手机键盘等比例缩放 · 拼手速与准确率', cx, topY + (compact ? 132 : 144), cardW, 22, 16, app.font, '500');
+  drawFittedText(ctx, '真实手机键盘等比例缩放 · 拼手速与准确率', cx, topY + (compact ? 132 : 144), cardW, 22, 16, app.font, '600');
+  ctx.restore();
 
   /* Mode Card 1: 单机模式 */
   var c1Y = topY + (compact ? 174 : 196);
@@ -77,8 +81,8 @@ export function drawHomeModeOverlay(ctx, app, out) {
   var pkRect = { x: leftX, y: c2Y, w: cardW, h: cH };
   fillRoundRect(ctx, pkRect.x, pkRect.y, pkRect.w, pkRect.h, 26);
   var g = ctx.createLinearGradient(pkRect.x, pkRect.y, pkRect.x + pkRect.w, pkRect.y + pkRect.h);
-  g.addColorStop(0, theme.id === 'ivory' ? '#2A3447' : theme.id === 'glacier' ? '#133758' : '#35225F');
-  g.addColorStop(1, theme.id === 'ivory' ? '#1A2230' : theme.id === 'glacier' ? '#0B2239' : '#1E143C');
+  g.addColorStop(0, theme.id === 'ivory' ? 'rgba(42, 52, 71, 0.84)' : theme.id === 'glacier' ? 'rgba(19, 55, 88, 0.78)' : 'rgba(53, 34, 95, 0.76)');
+  g.addColorStop(1, theme.id === 'ivory' ? 'rgba(26, 34, 48, 0.88)' : theme.id === 'glacier' ? 'rgba(11, 34, 57, 0.82)' : 'rgba(30, 20, 60, 0.80)');
   ctx.fillStyle = g;
   ctx.fill();
   ctx.strokeStyle = theme.accent;

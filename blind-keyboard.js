@@ -1,6 +1,6 @@
-import { DESIGN_W, drawFittedText } from './safe-layout.js?v=11';
-import { KEY_SOUNDS } from './audio-bank.js?v=11';
-import { computePkScore } from './pk-manager.js?v=11';
+import { DESIGN_W, drawFittedText } from './safe-layout.js?v=12';
+import { KEY_SOUNDS } from './audio-bank.js?v=12';
+import { computePkScore } from './pk-manager.js?v=12';
 
 export const ROUND_SIZE = 15;
 
@@ -12,9 +12,9 @@ export const THEMES = [
     bgMid: '#EDE7DC',
     bgBot: '#E4DDD0',
     aura: 'rgba(218, 173, 102, 0.14)',
-    cardBg: 'rgba(255, 253, 248, 0.92)',
-    cardBorder: 'rgba(26, 33, 46, 0.09)',
-    chassisBg: 'rgba(232, 226, 214, 0.94)',
+    cardBg: 'rgba(255, 253, 248, 0.76)',
+    cardBorder: 'rgba(26, 33, 46, 0.12)',
+    chassisBg: 'rgba(232, 226, 214, 0.86)',
     chassisBorder: 'rgba(26, 33, 46, 0.10)',
     keyTop: '#FFFFFF',
     keyBot: '#EFEAE0',
@@ -26,9 +26,9 @@ export const THEMES = [
     bsIcon: '#2B1F0A',
     homing: 'rgba(42, 52, 66, 0.58)',
     textPrimary: '#1A2230',
-    textSecondary: '#5A6577',
-    textMuted: '#8691A3',
-    pillBg: 'rgba(26, 34, 48, 0.07)',
+    textSecondary: '#475266',
+    textMuted: '#687386',
+    pillBg: 'rgba(242, 236, 224, 0.86)',
     pillActiveBg: '#222B3A',
     pillActiveBorder: '#222B3A',
     pillActiveText: '#FAF7F0',
@@ -51,9 +51,9 @@ export const THEMES = [
     bgMid: '#191132',
     bgBot: '#0B0817',
     aura: 'rgba(167, 139, 250, 0.22)',
-    cardBg: 'rgba(28, 20, 52, 0.90)',
-    cardBorder: 'rgba(196, 181, 253, 0.16)',
-    chassisBg: 'rgba(16, 11, 32, 0.94)',
+    cardBg: 'rgba(22, 16, 44, 0.70)',
+    cardBorder: 'rgba(196, 181, 253, 0.22)',
+    chassisBg: 'rgba(16, 11, 32, 0.84)',
     chassisBorder: 'rgba(196, 181, 253, 0.14)',
     keyTop: '#524082',
     keyBot: '#332558',
@@ -90,9 +90,9 @@ export const THEMES = [
     bgMid: '#0D2239',
     bgBot: '#061120',
     aura: 'rgba(56, 189, 248, 0.18)',
-    cardBg: 'rgba(13, 34, 56, 0.88)',
-    cardBorder: 'rgba(125, 211, 252, 0.16)',
-    chassisBg: 'rgba(8, 22, 38, 0.94)',
+    cardBg: 'rgba(10, 28, 48, 0.70)',
+    cardBorder: 'rgba(125, 211, 252, 0.22)',
+    chassisBg: 'rgba(8, 22, 38, 0.84)',
     chassisBorder: 'rgba(125, 211, 252, 0.14)',
     keyTop: '#2E547B',
     keyBot: '#1B3654',
@@ -867,16 +867,60 @@ export function hitTest(rect, p) {
   return p.x >= rect.x && p.x <= rect.x + rect.w && p.y >= rect.y && p.y <= rect.y + rect.h;
 }
 
+/* Preload matte blank-keycap mechanical keyboard studio wallpapers */
+var bgWallpapers = { dark: null, light: null };
+(function preloadWallpapers() {
+  if (typeof Image === 'undefined') return;
+  [
+    ['dark', 'assets/bg-keyboard-dark.jpg?v=12'],
+    ['light', 'assets/bg-keyboard-light.jpg?v=12']
+  ].forEach(function (pair) {
+    var img = new Image();
+    img.decoding = 'async';
+    img.onload = function () { bgWallpapers[pair[0]] = img; };
+    img.src = pair[1];
+  });
+})();
+
 export function drawFullBleedBackground(ctx, cw, ch) {
   var theme = getTheme();
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+  /* Instant fallback studio gradient while wallpaper decodes */
   var grad = ctx.createLinearGradient(0, 0, 0, ch);
   grad.addColorStop(0, theme.bgTop);
   grad.addColorStop(0.5, theme.bgMid);
   grad.addColorStop(1, theme.bgBot);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, cw, ch);
+
+  /* Full-bleed cover-fit blank mechanical keyboard photo */
+  var img = theme.id === 'ivory' ? (bgWallpapers.light || bgWallpapers.dark) : bgWallpapers.dark;
+  if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+    var sc = Math.max(cw / img.naturalWidth, ch / img.naturalHeight);
+    var dw = img.naturalWidth * sc;
+    var dh = img.naturalHeight * sc;
+    ctx.drawImage(img, (cw - dw) * 0.5, (ch - dh) * 0.5, dw, dh);
+
+    /* Theme-matched color glaze & soft vignette preserving blank keycap visibility */
+    var glaze = ctx.createLinearGradient(0, 0, 0, ch);
+    if (theme.id === 'ivory') {
+      glaze.addColorStop(0, 'rgba(246, 242, 234, 0.44)');
+      glaze.addColorStop(0.48, 'rgba(246, 242, 234, 0.22)');
+      glaze.addColorStop(1, 'rgba(232, 224, 210, 0.48)');
+    } else if (theme.id === 'glacier') {
+      glaze.addColorStop(0, 'rgba(6, 20, 38, 0.62)');
+      glaze.addColorStop(0.48, 'rgba(8, 30, 56, 0.42)');
+      glaze.addColorStop(1, 'rgba(5, 16, 32, 0.66)');
+    } else {
+      glaze.addColorStop(0, 'rgba(14, 10, 29, 0.54)');
+      glaze.addColorStop(0.48, 'rgba(20, 14, 42, 0.30)');
+      glaze.addColorStop(1, 'rgba(11, 8, 23, 0.58)');
+    }
+    ctx.fillStyle = glaze;
+    ctx.fillRect(0, 0, cw, ch);
+  }
 
   var rg = ctx.createRadialGradient(cw * 0.5, ch * 0.32, 10, cw * 0.5, ch * 0.32, Math.max(cw, ch) * 0.45);
   rg.addColorStop(0, theme.aura);
