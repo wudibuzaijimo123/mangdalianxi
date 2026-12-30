@@ -1,4 +1,4 @@
-import { pointerToCanvasUV } from './pointer-coordinates.js?v=7';
+import { pointerToCanvasUV } from './pointer-coordinates.js?v=8';
 import {
   DESIGN_W,
   resolveSafeRegions,
@@ -7,12 +7,12 @@ import {
   isPointInteractiveInRegions,
   placeCenteredHitboxInRegions,
   drawFittedText
-} from './safe-layout.js?v=7';
-import { createCloudProgress } from './cloud-progress.js?v=7';
-import { createAudioBank } from './audio-bank.js?v=7';
-import { createPkManager } from './pk-manager.js?v=7';
-import { resetRound, startPkRoundClock, game } from './blind-keyboard.js?v=7';
-import { createScene as createFeedScene } from './scenes/feed.js?v=7';
+} from './safe-layout.js?v=8';
+import { createCloudProgress } from './cloud-progress.js?v=8';
+import { createAudioBank } from './audio-bank.js?v=8';
+import { createPkManager } from './pk-manager.js?v=8';
+import { resetRound, startPkRoundClock, game } from './blind-keyboard.js?v=8';
+import { createScene as createFeedScene } from './scenes/feed.js?v=8';
 
 var canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
@@ -153,7 +153,7 @@ function refreshLayout() {
 
 function preloadDetailModule() {
   if (!detailModulePromise) {
-    detailModulePromise = import('./scenes/detail.js?v=7');
+    detailModulePromise = import('./scenes/detail.js?v=8');
   }
   return detailModulePromise;
 }

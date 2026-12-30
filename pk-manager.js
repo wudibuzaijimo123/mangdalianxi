@@ -1,4 +1,4 @@
-import { createMqttClient } from './mqtt-mini.js?v=7';
+import { createMqttClient } from './mqtt-mini.js?v=8';
 
 const TOPIC_PREFIX = 'mangdalianxi/pk/v1/';
 
@@ -47,6 +47,7 @@ export function createPkManager(callbacks) {
     myModePref: '26',       // '26' | '9' | 'random'
     oppJoined: false,
     oppReady: false,
+    oppIsHost: false,
     oppModePref: '26',
     oppId: '',
     oppLastSeen: 0,
@@ -139,6 +140,32 @@ export function createPkManager(callbacks) {
     }, 850);
   }
 
+  function amILeader() {
+    if (state.isHost && !state.oppIsHost) return true;
+    if (state.isHost && state.oppIsHost) return !state.oppId || myId < state.oppId;
+    /* Neither clicked Create (e.g., both joined room 1234 manually): elect smaller clientId as leader! */
+    if (!state.isHost && !state.oppIsHost && state.oppId) return myId < state.oppId;
+    return false;
+  }
+
+  function tryLaunchIfBothReady() {
+    if (state.phase !== 'lobby' || !state.oppJoined || !state.myReady || !state.oppReady) return;
+    if (!amILeader()) return;
+    if (!state.seed) state.seed = genSeed();
+    if (!state.matchId) state.matchId = 1;
+    var launchSeed = state.seed;
+    var launchPack = state.packIndex;
+    var launchMatch = state.matchId;
+    startCountdown(launchSeed, launchPack, launchMatch);
+    sendPacket('start', { seed: launchSeed, packIndex: launchPack, matchId: launchMatch });
+    /* Redundant broadcast 250ms later to guard against transient QoS-0 drop */
+    setTimeout(function () {
+      if (state.active && (state.phase === 'countdown' || state.phase === 'playing') && state.matchId === launchMatch) {
+        sendPacket('start', { seed: launchSeed, packIndex: launchPack, matchId: launchMatch });
+      }
+    }, 250);
+  }
+
   function handleIncoming(msgTopic, raw) {
     if (msgTopic !== topic()) return;
     var msg = null;
@@ -149,6 +176,7 @@ export function createPkManager(callbacks) {
     var wasJoined = state.oppJoined;
     state.oppJoined = true;
     state.oppId = msg.from;
+    state.oppIsHost = !!msg.isHost;
     state.oppLastSeen = Date.now();
 
     /* Sync seed/pack from host when guest joins */
@@ -168,7 +196,7 @@ export function createPkManager(callbacks) {
       sendPacket('ack');
     } else if (msg.type === 'ack' || msg.type === 'ready' || msg.type === 'mode' || msg.type === 'hb') {
       if (!wasJoined && state.phase === 'lobby') {
-        state.noticeText = '已连上房主！选好输入法并点「确认准备」即刻开局';
+        state.noticeText = '已连上对手！选好输入法并点「确认准备」即刻开局';
       }
       state.oppReady = !!msg.ready;
       if (msg.modePref) state.oppModePref = msg.modePref;
@@ -177,10 +205,14 @@ export function createPkManager(callbacks) {
       } else if (msg.stats && msg.stats.mode) {
         state.opp.mode = msg.stats.mode;
       }
+      /* Resync: if I already launched countdown/playing and opponent's hb says they're still in lobby, resend start! */
+      if ((state.phase === 'countdown' || state.phase === 'playing') && msg.phase === 'lobby' && state.seed) {
+        sendPacket('start', { seed: state.seed, packIndex: state.packIndex, matchId: state.matchId });
+      }
     } else if (msg.type === 'start') {
       if (msg.stats && msg.stats.mode) state.opp.mode = msg.stats.mode;
       if (state.phase !== 'countdown' && state.phase !== 'playing') {
-        startCountdown(msg.seed || state.seed, typeof msg.packIndex === 'number' ? msg.packIndex : state.packIndex, msg.matchId || state.matchId);
+        startCountdown(msg.seed || state.seed || genSeed(), typeof msg.packIndex === 'number' ? msg.packIndex : state.packIndex, msg.matchId || state.matchId || 1);
       }
     } else if (msg.type === 'progress' || msg.type === 'finish') {
       if (msg.stats) {
@@ -198,15 +230,11 @@ export function createPkManager(callbacks) {
     } else if (msg.type === 'leave') {
       state.oppJoined = false;
       state.oppReady = false;
+      state.oppIsHost = false;
       state.noticeText = '对手已离开房间';
     }
 
-    /* Host launches synchronized 3-2-1 start ONLY when BOTH players have clicked Ready! */
-    if (state.isHost && state.phase === 'lobby' && state.oppJoined && state.myReady && state.oppReady) {
-      startCountdown(state.seed, state.packIndex, state.matchId);
-      sendPacket('start', { seed: state.seed, packIndex: state.packIndex, matchId: state.matchId });
-    }
-
+    tryLaunchIfBothReady();
     notify();
   }
 
@@ -222,6 +250,7 @@ export function createPkManager(callbacks) {
     state.myReady = false; // Both players must explicitly click Ready before entering!
     state.oppJoined = false;
     state.oppReady = false;
+    state.oppIsHost = false;
     state.oppId = '';
     state.noticeText = isHost ? '房间已创建！选好输入法后等待好友加入，双方都准备即开局' : '正在加入房间 ' + state.roomCode + '...';
 
@@ -295,10 +324,7 @@ export function createPkManager(callbacks) {
     if (state.phase !== 'lobby' || !state.roomCode) return;
     state.myReady = !state.myReady;
     sendPacket('ready');
-    if (state.isHost && state.oppJoined && state.myReady && state.oppReady) {
-      startCountdown(state.seed, state.packIndex, state.matchId);
-      sendPacket('start', { seed: state.seed, packIndex: state.packIndex, matchId: state.matchId });
-    }
+    tryLaunchIfBothReady();
     notify();
   }
 

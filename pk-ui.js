@@ -1,4 +1,4 @@
-import { DESIGN_W, drawFittedText } from './safe-layout.js?v=7';
+import { DESIGN_W, drawFittedText } from './safe-layout.js?v=8';
 import {
   THEMES,
   ROUND_SIZE,
@@ -13,7 +13,7 @@ import {
   hitTest,
   drawFullBleedBackground,
   drawPillButton
-} from './blind-keyboard.js?v=7';
+} from './blind-keyboard.js?v=8';
 
 export function drawHomeModeOverlay(ctx, app, out) {
   var theme = getTheme();
@@ -555,9 +555,11 @@ export function drawPkOverlay(ctx, app, out) {
 
   /* Ready + Leave buttons */
   var readyBtn = { x: px + 26, y: py + panelH - 144, w: panelW - 52, h: 70 };
-  var readyLabel = pk.myReady
-    ? (pk.oppJoined ? '已准备（等对手点准备...）' : '已准备（等对手进房并准备...）')
-    : '确认准备（双方都准备即开局）';
+  var readyLabel = (pk.myReady && pk.oppReady)
+    ? '双方已就绪，正在同步开局...'
+    : pk.myReady
+      ? (pk.oppJoined ? '已准备（等对手点准备...）' : '已准备（等对手进房并准备...）')
+      : '确认准备（双方都准备即开局）';
   drawPillButton(ctx, readyBtn, readyLabel, {
     primary: !pk.myReady,
     active: pk.myReady,
