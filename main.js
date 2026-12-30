@@ -248,7 +248,8 @@ canvas.addEventListener('touchmove', function (e) {
 }, { passive: false });
 
 canvas.addEventListener('pointerdown', function (e) {
-  if (e.pointerType === 'touch' && performance.now() - lastTouchHandledAt < 500) return;
+  /* Touch taps are handled exclusively by multi-thumb touchstart above (prevents pointerdown->touchstart double fire) */
+  if (e.pointerType === 'touch' || performance.now() - lastTouchHandledAt < 500) return;
   audio.unlock();
   var p = pointerToDesign(e);
   if (currentScene && typeof currentScene.onPointer === 'function') {
