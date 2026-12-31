@@ -16,7 +16,7 @@ import {
   drawFullBleedBackground,
   drawPillButton,
   drawVibrationButton
-} from './blind-keyboard.js?v=17';
+} from './blind-keyboard.js?v=18';
 
 export function drawHomeModeOverlay(ctx, app, out) {
   var theme = getTheme();
