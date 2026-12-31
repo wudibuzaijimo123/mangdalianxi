@@ -83,19 +83,17 @@ export function drawHomeModeOverlay(ctx, app, out) {
   var c2Y = c1Y + cH + 20;
   var pkRect = { x: leftX, y: c2Y, w: cardW, h: cH };
   fillRoundRect(ctx, pkRect.x, pkRect.y, pkRect.w, pkRect.h, 26);
-  var g = ctx.createLinearGradient(pkRect.x, pkRect.y, pkRect.x + pkRect.w, pkRect.y + pkRect.h);
-  g.addColorStop(0, theme.id === 'ivory' ? 'rgba(42, 52, 71, 0.84)' : theme.id === 'glacier' ? 'rgba(19, 55, 88, 0.78)' : 'rgba(53, 34, 95, 0.76)');
-  g.addColorStop(1, theme.id === 'ivory' ? 'rgba(26, 34, 48, 0.88)' : theme.id === 'glacier' ? 'rgba(11, 34, 57, 0.82)' : 'rgba(30, 20, 60, 0.80)');
-  ctx.fillStyle = g;
+  /* Same light studio card surface as the solo mode card (no dark navy panel). */
+  ctx.fillStyle = theme.cardBg;
   ctx.fill();
   ctx.strokeStyle = theme.accent;
   ctx.lineWidth = 2.2;
   ctx.stroke();
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#F8F5FF';
+  ctx.fillStyle = theme.textPrimary;
   drawFittedText(ctx, '双人实时 PK', pkRect.x + 28, pkRect.y + 48, cardW - 180, 34, 24, app.font, '800');
-  ctx.fillStyle = '#D8CEF0';
+  ctx.fillStyle = theme.textSecondary;
   drawFittedText(ctx, '双方同打 15 词 · 开局前可选 26键 / 9键 / 随机', pkRect.x + 28, pkRect.y + 92, cardW - 56, 20, 15, app.font, '500');
   ctx.fillStyle = theme.accent;
   drawFittedText(ctx, '双方均准备后同步倒计时 · 按准确率+速度算分', pkRect.x + 28, pkRect.y + 124, cardW - 56, 18, 14, app.font, '600');

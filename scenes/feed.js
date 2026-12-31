@@ -35,7 +35,7 @@ import {
   drawLeaderboardOverlay,
   handleLeaderboardTap
 } from '../blind-keyboard.js?v=19';
-import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=19';
+import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=20';
 
 export function createScene() {
   var app = null;

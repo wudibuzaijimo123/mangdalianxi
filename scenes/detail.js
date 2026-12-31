@@ -37,7 +37,7 @@ import {
   drawLeaderboardOverlay,
   handleLeaderboardTap
 } from '../blind-keyboard.js?v=19';
-import { drawPkOverlay, handlePkTap } from '../pk-ui.js?v=19';
+import { drawPkOverlay, handlePkTap } from '../pk-ui.js?v=20';
 
 export function prepareScene() {
   return Promise.resolve();
