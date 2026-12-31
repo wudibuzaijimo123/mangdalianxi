@@ -11,7 +11,6 @@ import {
   setTheme,
   setSound,
   handleVibrationTap,
-  vibrateStrengthAdjustable,
   toggleMode,
   selectPack,
   skipWord,
@@ -34,8 +33,8 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=16';
-import { drawPkOverlay, handlePkTap } from '../pk-ui.js?v=16';
+} from '../blind-keyboard.js?v=17';
+import { drawPkOverlay, handlePkTap } from '../pk-ui.js?v=17';
 
 export function prepareScene() {
   return Promise.resolve();
@@ -331,7 +330,7 @@ export function createScene() {
           fontSize: compact ? 19 : 21
         }, app.font);
       }
-      drawVibrationButton(ctx, ui.vibrationBtn, app.font, vibrateStrengthAdjustable(app));
+      drawVibrationButton(ctx, ui.vibrationBtn, app.font);
 
       fillRoundRect(ctx, ui.card.x, ui.card.y, ui.card.w, ui.card.h, 24);
       ctx.fillStyle = theme.cardBg;

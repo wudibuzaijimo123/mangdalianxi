@@ -525,26 +525,18 @@ export function toggleVibration(app) {
   vibrateKey(app);
 }
 
-export function vibrateStrengthAdjustable(app) {
-  try {
-    return !!(app && typeof app.canAdjustVibration === 'function' && app.canAdjustVibration());
-  } catch (_) {
-    return false;
-  }
-}
-
 export function cycleVibrationLevel(app) {
   game.vibrationLevel = (game.vibrationLevel + 1) % VIBRATION_LEVELS.length;
   saveVibrationLevel();
   vibrateKey(app);
 }
 
-/* Right (switch) half turns vibration on/off; when it is on and the platform
-   can vary intensity, tapping the left label half cycles 弱振 → 中振 → 强振
-   and previews the new level immediately. */
+/* Right (switch) half turns vibration on/off; while it is on, tapping the
+   left label half cycles 弱振 → 中振 → 强振 and previews the level where the
+   platform API can vary intensity (Android / WeChat JS-SDK). */
 export function handleVibrationTap(p, rect, app) {
   if (!hitTest(rect, p)) return false;
-  if (game.vibration !== 'on' || !vibrateStrengthAdjustable(app)) {
+  if (game.vibration !== 'on') {
     toggleVibration(app);
     return true;
   }
@@ -1595,13 +1587,13 @@ export function getVibrationLayout(rect) {
   };
 }
 
-export function drawVibrationButton(ctx, rect, font, adjustable) {
+export function drawVibrationButton(ctx, rect, font) {
   var unavailable = game.vibration === 'unavailable';
   var enabled = game.vibration === 'on';
   var L = getVibrationLayout(rect);
   var small = L.small, size = L.size, h = L.h, gap = L.gap, cx = L.cx, cy = L.cy;
   var strength = VIBRATION_LEVELS[game.vibrationLevel] || VIBRATION_LEVELS[DEFAULT_VIBRATION_LEVEL];
-  var label = enabled && adjustable ? strength.word : '振动';
+  var label = enabled ? strength.word : '振动';
   drawPillButton(ctx, rect, unavailable ? '振动不可用' : '', { radius: rect.h < 60 ? 14 : 18, fontSize: size }, font);
   if (unavailable) return;
 

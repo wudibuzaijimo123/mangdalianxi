@@ -222,13 +222,6 @@
       }
       requestBrowserVibration(options);
     },
-    // WX vibrateShort({type}) and Android navigator.vibrate(ms) can vary
-    // intensity; the iPhone native switch tick and Douyin's API are fixed.
-    vibrationStrengthSupported: function () {
-      if (global.createKeyboardHaptics || host) return false;
-      if (global.wx && typeof global.wx.vibrateShort === 'function') return true;
-      return typeof navigator.vibrate === 'function';
-    },
     loadArchive: function () {
       return new Promise(function (resolve) {
         try {

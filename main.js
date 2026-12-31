@@ -11,8 +11,8 @@ import {
 import { createCloudProgress } from './cloud-progress.js?v=13';
 import { createAudioBank } from './audio-bank.js?v=13';
 import { createPkManager } from './pk-manager.js?v=13';
-import { resetRound, startPkRoundClock, game, toggleVibration } from './blind-keyboard.js?v=16';
-import { createScene as createFeedScene } from './scenes/feed.js?v=17';
+import { resetRound, startPkRoundClock, game, toggleVibration } from './blind-keyboard.js?v=17';
+import { createScene as createFeedScene } from './scenes/feed.js?v=18';
 
 var canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
@@ -172,14 +172,6 @@ var app = {
     } catch (_) {
       onFail();
     }
-  },
-  canAdjustVibration: function () {
-    try {
-      return typeof dy !== 'undefined' && !!dy &&
-        typeof dy.vibrationStrengthSupported === 'function' && dy.vibrationStrengthSupported();
-    } catch (_) {
-      return false;
-    }
   }
 };
 
@@ -197,7 +189,7 @@ function refreshLayout() {
 
 function preloadDetailModule() {
   if (!detailModulePromise) {
-    detailModulePromise = import('./scenes/detail.js?v=17');
+    detailModulePromise = import('./scenes/detail.js?v=18');
   }
   return detailModulePromise;
 }

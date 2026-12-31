@@ -6,7 +6,6 @@ import {
   getTheme,
   setTheme,
   handleVibrationTap,
-  vibrateStrengthAdjustable,
   vibrateKey,
   getLiveElapsedSec,
   getLiveAccuracy,
@@ -17,7 +16,7 @@ import {
   drawFullBleedBackground,
   drawPillButton,
   drawVibrationButton
-} from './blind-keyboard.js?v=16';
+} from './blind-keyboard.js?v=17';
 
 export function drawHomeModeOverlay(ctx, app, out) {
   var theme = getTheme();
@@ -108,7 +107,7 @@ export function drawHomeModeOverlay(ctx, app, out) {
   var thW = Math.floor((cardW - thGap * 2) / 3);
   var vibrationRect = { x: leftX, y: c2Y + cH + 22, w: thW, h: 88 };
   var lbRect = { x: leftX + thW + thGap, y: vibrationRect.y, w: cardW - thW - thGap, h: vibrationRect.h };
-  drawVibrationButton(ctx, vibrationRect, app.font, vibrateStrengthAdjustable(app));
+  drawVibrationButton(ctx, vibrationRect, app.font);
   drawPillButton(ctx, lbRect, '个人本地排行榜（用时 · 准确率）', { radius: 20, fontSize: 22 }, app.font);
 
   /* Theme selector strip cleanly at bottom */

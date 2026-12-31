@@ -10,7 +10,6 @@ import {
   setTheme,
   cycleSound,
   handleVibrationTap,
-  vibrateStrengthAdjustable,
   toggleMode,
   skipWord,
   resetRound,
@@ -32,8 +31,8 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=16';
-import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=16';
+} from '../blind-keyboard.js?v=17';
+import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=17';
 
 export function createScene() {
   var app = null;
@@ -396,7 +395,7 @@ export function createScene() {
 
       var sndLabel = '键音·' + KEY_SOUNDS[game.soundIndex].label.slice(0, 2);
       drawPillButton(ctx, ui.soundBtn, sndLabel, { radius: 14, fontSize: 19 }, app.font);
-      drawVibrationButton(ctx, ui.vibrationBtn, app.font, vibrateStrengthAdjustable(app));
+      drawVibrationButton(ctx, ui.vibrationBtn, app.font);
       drawPillButton(ctx, ui.modeTopBtn, (game.mode === '26' ? '26 键 ⇄' : '9 键 ⇄'), { active: true, radius: 14, fontSize: 20 }, app.font);
 
       drawProgressDashes(ctx, ui.card.x + 18, ui.card.y + 72, ui.card.w - 36);
