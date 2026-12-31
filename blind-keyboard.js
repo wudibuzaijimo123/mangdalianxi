@@ -384,33 +384,35 @@ function createKeyAnimMap() {
   return map;
 }
 
-export var VIBRATION_LEVELS = [
-  { id: 'light', word: '弱振' },
-  { id: 'medium', word: '中振' },
-  { id: 'heavy', word: '强振' }
-];
-var DEFAULT_VIBRATION_LEVEL = 1; // 默认中档
-var VIBRATION_LEVEL_KEY = 'blind_keyboard_vibration_strength_v1';
+export const DEFAULT_VIBRATION_STRENGTH = 50; // 0..100, 默认中档
+var VIBRATION_STRENGTH_KEY = 'blind_keyboard_vibration_strength_v2';
+var LEGACY_VIBRATION_KEY = 'blind_keyboard_vibration_strength_v1';
 
-function loadVibrationLevel() {
+function loadVibrationStrength() {
   try {
-    var saved = window.localStorage.getItem(VIBRATION_LEVEL_KEY);
-    for (var i = 0; i < VIBRATION_LEVELS.length; i++) {
-      if (VIBRATION_LEVELS[i].id === saved) return i;
+    var raw = window.localStorage.getItem(VIBRATION_STRENGTH_KEY);
+    if (raw !== null && raw !== '') {
+      var n = Number(raw);
+      if (isFinite(n)) return Math.max(0, Math.min(100, Math.round(n)));
     }
+    var old = window.localStorage.getItem(LEGACY_VIBRATION_KEY);
+    if (old === 'light') return 25;
+    if (old === 'medium') return 50;
+    if (old === 'heavy') return 80;
   } catch (_) {}
-  return DEFAULT_VIBRATION_LEVEL;
+  return DEFAULT_VIBRATION_STRENGTH;
 }
 
-function saveVibrationLevel() {
+function saveVibrationStrength() {
   try {
-    window.localStorage.setItem(VIBRATION_LEVEL_KEY, VIBRATION_LEVELS[game.vibrationLevel].id);
+    window.localStorage.setItem(VIBRATION_STRENGTH_KEY, String(game.vibrationStrength));
   } catch (_) {}
 }
 
-export function vibrationLevelId() {
-  var level = VIBRATION_LEVELS[game.vibrationLevel] || VIBRATION_LEVELS[DEFAULT_VIBRATION_LEVEL];
-  return level.id;
+export function vibrationStrengthWord(value) {
+  if (value < 34) return '弱';
+  if (value > 66) return '强';
+  return '中';
 }
 
 export const game = {
@@ -418,7 +420,7 @@ export const game = {
   themeIndex: 0,         // Default: 象牙白
   soundIndex: 0,         // 0: 麻将音, 1: 青轴脆响, 2: 茶轴轻敲
   vibration: 'off',      // Opt in for this session only, shared by both scenes.
-  vibrationLevel: loadVibrationLevel(), // 0 弱 / 1 中（默认）/ 2 强
+  vibrationStrength: loadVibrationStrength(), // 0..100 slider value, default 50 (中档)
   packIndex: 0,          // Default: 随机混抽 (120 words shuffled!)
   deck: [],              // Shuffled queue for current round & skips
   deckCursor: 0,
@@ -504,6 +506,7 @@ export function setSound(idx, audio) {
 }
 
 var vibrationSession = 0;
+var vibrationPanel = { open: false, dragId: null, geo: null };
 
 export function vibrateKey(app) {
   if (game.vibration !== 'on') return;
@@ -512,28 +515,39 @@ export function vibrateKey(app) {
     return;
   }
   var session = vibrationSession;
-  var level = vibrationLevelId();
-  app.vibrate(level, function () {
+  var strength = game.vibrationStrength;
+  app.vibrate(strength, function () {
     // A delayed failure from an earlier opt-in must not affect a new one.
     if (session === vibrationSession) game.vibration = 'unavailable';
   });
 }
 
+export function isVibrationPanelOpen() {
+  return vibrationPanel.open;
+}
+
+export function openVibrationPanel() {
+  vibrationPanel.open = true;
+  vibrationPanel.dragId = null;
+}
+
+export function closeVibrationPanel() {
+  vibrationPanel.open = false;
+  vibrationPanel.dragId = null;
+  vibrationPanel.geo = null;
+}
+
 export function toggleVibration(app) {
   vibrationSession += 1;
   game.vibration = game.vibration === 'on' ? 'off' : 'on';
+  if (game.vibration === 'on') openVibrationPanel();
+  else closeVibrationPanel();
   vibrateKey(app);
 }
 
-export function cycleVibrationLevel(app) {
-  game.vibrationLevel = (game.vibrationLevel + 1) % VIBRATION_LEVELS.length;
-  saveVibrationLevel();
-  vibrateKey(app);
-}
-
-/* Right (switch) half turns vibration on/off; while it is on, tapping the
-   left label half cycles 弱振 → 中振 → 强振 and previews the level where the
-   platform API can vary intensity (Android / WeChat JS-SDK). */
+/* Right (switch) half turns vibration on/off; tapping the left label half
+   while it is on opens the strength slider popover. Turning vibration on
+   always opens the slider so it can be dragged straight away. */
 export function handleVibrationTap(p, rect, app) {
   if (!hitTest(rect, p)) return false;
   if (game.vibration !== 'on') {
@@ -541,8 +555,65 @@ export function handleVibrationTap(p, rect, app) {
     return true;
   }
   if (p.x >= getVibrationLayout(rect).switchX) toggleVibration(app);
-  else cycleVibrationLevel(app);
+  else openVibrationPanel();
   return true;
+}
+
+function vibrationPointerId(ev) {
+  if (!ev) return 'mouse';
+  if (typeof ev.identifier === 'number') return 't' + ev.identifier;
+  if (typeof ev.pointerId === 'number') return 'p' + ev.pointerId;
+  return 'mouse';
+}
+
+function setVibrationStrengthAt(p) {
+  var g = vibrationPanel.geo;
+  if (!g) return;
+  var frac = (p.x - g.trackX1) / Math.max(1, g.trackX2 - g.trackX1);
+  frac = Math.max(0, Math.min(1, frac));
+  var next = Math.round(frac * 100);
+  if (next === game.vibrationStrength) return;
+  game.vibrationStrength = next;
+  saveVibrationStrength();
+}
+
+/* Handles tap / drag for the strength slider popover. Returns true when the
+   event belonged to the panel and must not reach the buttons underneath. */
+export function handleVibrationPanelPointer(type, p, ev, app) {
+  var st = vibrationPanel;
+  if (!st.open) return false;
+  if (game.vibration !== 'on') { closeVibrationPanel(); return false; }
+  var g = st.geo;
+  if (!g) return false;
+  var id = vibrationPointerId(ev);
+  if (type === 'pointerdown') {
+    var inside = p.x >= g.x && p.x <= g.x + g.w && p.y >= g.y && p.y <= g.y + g.h;
+    if (!inside) {
+      // Tapping elsewhere dismisses the popover but still performs that tap.
+      closeVibrationPanel();
+      return false;
+    }
+    if (p.x >= g.trackX1 - 28 && p.x <= g.trackX2 + 28 && p.y >= g.trackY - 40 && p.y <= g.trackY + 40) {
+      st.dragId = id;
+      setVibrationStrengthAt(p);
+    }
+    return true;
+  }
+  if (type === 'pointermove') {
+    if (st.dragId !== null && st.dragId === id) {
+      setVibrationStrengthAt(p);
+      return true;
+    }
+    return false;
+  }
+  if (type === 'pointerup' || type === 'pointercancel') {
+    if (st.dragId !== null && st.dragId === id) {
+      st.dragId = null;
+      if (type === 'pointerup') vibrateKey(app);
+      return true;
+    }
+  }
+  return false;
 }
 
 export function toggleMode(audio) {
@@ -1592,8 +1663,7 @@ export function drawVibrationButton(ctx, rect, font) {
   var enabled = game.vibration === 'on';
   var L = getVibrationLayout(rect);
   var small = L.small, size = L.size, h = L.h, gap = L.gap, cx = L.cx, cy = L.cy;
-  var strength = VIBRATION_LEVELS[game.vibrationLevel] || VIBRATION_LEVELS[DEFAULT_VIBRATION_LEVEL];
-  var label = enabled ? strength.word : '振动';
+  var label = enabled ? (vibrationStrengthWord(game.vibrationStrength) + '振') : '振动';
   drawPillButton(ctx, rect, unavailable ? '振动不可用' : '', { radius: rect.h < 60 ? 14 : 18, fontSize: size }, font);
   if (unavailable) return;
 
@@ -1607,6 +1677,84 @@ export function drawVibrationButton(ctx, rect, font) {
   ctx.arc(x + h * (enabled ? 1.5 : 0.5), cy, h / 2 - (small ? 3 : 4), 0, Math.PI * 2);
   ctx.fill();
   drawFittedText(ctx, enabled ? '开' : '关', x + h * (enabled ? 0.55 : 1.45), cy + 1, h - 6, size - 3, 16, font, '700');
+}
+
+/* Floating strength slider popover, drawn near the vibration control that
+   opened it. The geometry stored here is reused by handleVibrationPanelPointer. */
+export function drawVibrationPanel(ctx, app, anchor) {
+  if (!vibrationPanel.open || game.vibration !== 'on' || !anchor) {
+    vibrationPanel.geo = null;
+    return;
+  }
+  var viewW = app.viewW || 720;
+  var viewH = app.viewH || 1280;
+  var theme = getTheme();
+  var w = Math.min(440, viewW - 32);
+  var h = 136;
+  var x = Math.max(16, Math.min(viewW - 16 - w, anchor.x + anchor.w / 2 - w / 2));
+  var y = anchor.y + anchor.h + 12;
+  if (y + h > viewH - 12) y = Math.max(12, viewH - h - 12);
+  var trackX1 = x + 32;
+  var trackX2 = x + w - 32;
+  var trackY = y + 84;
+  var strength = Math.max(0, Math.min(100, game.vibrationStrength));
+  var thumbX = trackX1 + (trackX2 - trackX1) * (strength / 100);
+  vibrationPanel.geo = { x: x, y: y, w: w, h: h, trackX1: trackX1, trackX2: trackX2, trackY: trackY };
+
+  app.applyDesignTransform(ctx);
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+  ctx.shadowBlur = 26;
+  ctx.shadowOffsetY = 10;
+  fillRoundRect(ctx, x, y, w, h, 24);
+  ctx.fillStyle = theme.cardBg;
+  ctx.fill();
+  ctx.restore();
+  fillRoundRect(ctx, x, y, w, h, 24);
+  ctx.strokeStyle = theme.accent;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = theme.textPrimary;
+  ctx.font = '800 22px ' + app.font;
+  ctx.fillText('振动强度', x + 24, y + 36);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = theme.accent;
+  ctx.font = '800 20px ' + app.font;
+  ctx.fillText(vibrationStrengthWord(strength) + ' ' + Math.round(strength) + '%', x + w - 24, y + 36);
+
+  fillRoundRect(ctx, trackX1, trackY - 6, trackX2 - trackX1, 12, 6);
+  ctx.fillStyle = 'rgba(120, 132, 152, 0.32)';
+  ctx.fill();
+  if (thumbX > trackX1 + 2) {
+    fillRoundRect(ctx, trackX1, trackY - 6, thumbX - trackX1, 12, 6);
+    ctx.fillStyle = theme.accent;
+    ctx.fill();
+  }
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.32)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
+  ctx.beginPath();
+  ctx.arc(thumbX, trackY, 15, 0, Math.PI * 2);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(thumbX, trackY, 15, 0, Math.PI * 2);
+  ctx.strokeStyle = theme.accent;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = theme.textSecondary;
+  ctx.font = '600 16px ' + app.font;
+  ctx.textAlign = 'left';
+  ctx.fillText('弱', trackX1, y + 116);
+  ctx.textAlign = 'right';
+  ctx.fillText('强', trackX2, y + 116);
 }
 
 export function drawEffects(ctx, font) {

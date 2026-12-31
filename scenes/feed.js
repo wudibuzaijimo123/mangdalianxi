@@ -10,6 +10,9 @@ import {
   setTheme,
   cycleSound,
   handleVibrationTap,
+  handleVibrationPanelPointer,
+  drawVibrationPanel,
+  isVibrationPanelOpen,
   toggleMode,
   skipWord,
   resetRound,
@@ -31,8 +34,8 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=17';
-import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=17';
+} from '../blind-keyboard.js?v=18';
+import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=18';
 
 export function createScene() {
   var app = null;
@@ -241,8 +244,10 @@ export function createScene() {
       }
       return false;
     },
-    onPointer: function (type, p) {
-      if (type !== 'pointerdown' || !p || !app) return;
+    onPointer: function (type, p, ev) {
+      if (!p || !app) return;
+      if (handleVibrationPanelPointer(type, p, ev, app)) return;
+      if (type !== 'pointerdown') return;
 
       if (game.showLeaderboard) {
         handleLeaderboardTap(p, ui.lbBtns, app);
@@ -446,6 +451,15 @@ export function createScene() {
       if (game.showLeaderboard) {
         ui.lbBtns = {};
         drawLeaderboardOverlay(ctx, app, ui.lbBtns);
+      }
+      if (isVibrationPanelOpen() && game.vibration === 'on' && !game.showLeaderboard &&
+          !(app.pk && app.pk.state.active && app.pk.state.phase !== 'playing')) {
+        var homeShown = game.showHome && !(app.pk && app.pk.state.active);
+        // On home the popover sits above the hero title so it never blocks the mode/theme cards.
+        var vibAnchor = homeShown
+          ? { x: ((app.viewW || 720) - 440) / 2, y: (app.box ? app.box.top : 20), w: 440, h: 0 }
+          : ui.vibrationBtn;
+        drawVibrationPanel(ctx, app, vibAnchor);
       }
       if (app.syncHapticTargets) app.syncHapticTargets(ui);
     }

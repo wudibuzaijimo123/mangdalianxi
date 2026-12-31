@@ -11,6 +11,9 @@ import {
   setTheme,
   setSound,
   handleVibrationTap,
+  handleVibrationPanelPointer,
+  drawVibrationPanel,
+  isVibrationPanelOpen,
   toggleMode,
   selectPack,
   skipWord,
@@ -33,8 +36,8 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=17';
-import { drawPkOverlay, handlePkTap } from '../pk-ui.js?v=17';
+} from '../blind-keyboard.js?v=18';
+import { drawPkOverlay, handlePkTap } from '../pk-ui.js?v=18';
 
 export function prepareScene() {
   return Promise.resolve();
@@ -208,8 +211,10 @@ export function createScene() {
       }
       return false;
     },
-    onPointer: function (type, p) {
-      if (type !== 'pointerdown' || !p || !app) return;
+    onPointer: function (type, p, ev) {
+      if (!p || !app) return;
+      if (handleVibrationPanelPointer(type, p, ev, app)) return;
+      if (type !== 'pointerdown') return;
 
       if (game.showLeaderboard) {
         handleLeaderboardTap(p, ui.lbBtns, app);
@@ -386,6 +391,10 @@ export function createScene() {
       if (game.showLeaderboard) {
         ui.lbBtns = {};
         drawLeaderboardOverlay(ctx, app, ui.lbBtns);
+      }
+      if (isVibrationPanelOpen() && game.vibration === 'on' && !game.showLeaderboard &&
+          !(app.pk && app.pk.state.active && app.pk.state.phase !== 'playing')) {
+        drawVibrationPanel(ctx, app, ui.vibrationBtn);
       }
       if (app.syncHapticTargets) app.syncHapticTargets(ui);
     }

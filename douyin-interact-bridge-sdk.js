@@ -145,12 +145,28 @@
     vibrateBrowser(options);
   }
 
-  // 0 弱 / 1 中 / 2 强 (blind-keyboard.js VIBRATION_LEVELS ids)
+  // strength: 0..100 slider value from blind-keyboard.js (legacy ids also ok).
+  // Android's standard Vibration API only exposes duration, so the slider maps
+  // linearly to 0..40ms; WeChat's vibrateShort accepts three type buckets.
   var VIBRATION_MS = { light: 8, medium: 16, heavy: 30 };
 
+  function strengthToMs(strength) {
+    if (typeof strength === 'number' && isFinite(strength)) {
+      var clamped = Math.max(0, Math.min(100, strength));
+      return Math.max(3, Math.round(clamped * 0.4));
+    }
+    return VIBRATION_MS[strength] || 10;
+  }
+
+  function strengthToWxType(strength) {
+    if (typeof strength === 'number' && isFinite(strength)) {
+      return strength < 34 ? 'light' : strength > 66 ? 'heavy' : 'medium';
+    }
+    return (strength === 'medium' || strength === 'heavy') ? strength : 'light';
+  }
+
   function vibrateBrowser(options) {
-    var strength = options && options.strength;
-    var ms = VIBRATION_MS[strength] || 10;
+    var ms = strengthToMs(options && options.strength);
     try {
       if (typeof navigator.vibrate === 'function' && navigator.vibrate(ms) !== false) return;
     } catch (_) {}
@@ -214,8 +230,7 @@
       if (native && typeof native.vibrateShort === 'function') {
         try {
           var request = { fail: function () { requestBrowserVibration(options); } };
-          var strength = options && options.strength;
-          if (!host) request.type = (strength === 'medium' || strength === 'heavy') ? strength : 'light';
+          if (!host) request.type = strengthToWxType(options && options.strength);
           native.vibrateShort(request);
           return;
         } catch (_) {}

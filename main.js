@@ -11,8 +11,8 @@ import {
 import { createCloudProgress } from './cloud-progress.js?v=13';
 import { createAudioBank } from './audio-bank.js?v=13';
 import { createPkManager } from './pk-manager.js?v=13';
-import { resetRound, startPkRoundClock, game, toggleVibration } from './blind-keyboard.js?v=17';
-import { createScene as createFeedScene } from './scenes/feed.js?v=18';
+import { resetRound, startPkRoundClock, game, toggleVibration } from './blind-keyboard.js?v=18';
+import { createScene as createFeedScene } from './scenes/feed.js?v=19';
 
 var canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
@@ -189,7 +189,7 @@ function refreshLayout() {
 
 function preloadDetailModule() {
   if (!detailModulePromise) {
-    detailModulePromise = import('./scenes/detail.js?v=18');
+    detailModulePromise = import('./scenes/detail.js?v=19');
   }
   return detailModulePromise;
 }
@@ -292,13 +292,29 @@ canvas.addEventListener('touchstart', function (e) {
   }
 }, { passive: false });
 
-/* Extra iOS WeChat WKWebView audio unlock on touchend/click */
-canvas.addEventListener('touchend', function () {
+function forwardTouchEvent(type, e) {
+  if (!currentScene || typeof currentScene.onPointer !== 'function') return;
+  var changed = e.changedTouches;
+  for (var i = 0; changed && i < changed.length; i++) {
+    var p = pointerToDesign(changed[i]);
+    if (p) currentScene.onPointer(type, p, changed[i]);
+  }
+}
+
+/* Extra iOS WeChat WKWebView audio unlock on touchend/click; touch end/move
+   are forwarded so the vibration strength slider can be dragged. */
+canvas.addEventListener('touchend', function (e) {
   audio.unlock();
+  forwardTouchEvent('pointerup', e);
+}, { passive: true });
+
+canvas.addEventListener('touchcancel', function (e) {
+  forwardTouchEvent('pointercancel', e);
 }, { passive: true });
 
 canvas.addEventListener('touchmove', function (e) {
   if (e.cancelable) e.preventDefault();
+  forwardTouchEvent('pointermove', e);
 }, { passive: false });
 
 function handleKeyContact(e) {
