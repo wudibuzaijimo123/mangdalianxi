@@ -70,7 +70,7 @@
   var iosVersion = navigator.userAgent.match(/OS (\d+)[_.]/);
   if (!host && iphone && (!iosVersion || Number(iosVersion[1]) >= 18) &&
       'switch' in document.createElement('input')) {
-    global.createKeyboardHaptics = function (canvas, press, enable, unlockAudio) {
+    global.createKeyboardHaptics = function (canvas, press, unlockAudio) {
       var layer = document.createElement('div');
       layer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none';
       canvas.parentNode.appendChild(layer);
@@ -87,21 +87,16 @@
         return input;
       }
 
-      var toggle = makeSwitch();
-      toggle.setAttribute('aria-label', '开启按键振动');
-      toggle.addEventListener('change', enable);
-      var baseW = toggle.offsetWidth || 51;
-      var baseH = toggle.offsetHeight || 31;
+      var baseW = 51;
+      var baseH = 31;
       layer.addEventListener('touchend', unlockAudio, { passive: true });
 
-      // sx/sy: CSS pixels per design unit; ox/oy: CSS offset inside the
-      // canvas box. main.js derives them from the live canvas rect, so the
-      // native switches follow the canvas even while the mobile browser's
-      // address bar expands or collapses and stretches the CSS box.
-      return function (button, keys, backspace, sx, sy, ox, oy) {
-        // Home and PK draw fresh rectangles every frame. Only update the
-        // controls when the visible layout changes, never on each keystroke.
-        var first = button || (keys && keys[0]);
+      // Only the keyboard keys get native switches (no separate on/off switch:
+      // the strength slider controls on/off and intensity). sx/sy are CSS px
+      // per design unit; ox/oy are CSS offsets inside the live canvas box so
+      // the switches follow address-bar resizes.
+      return function (keys, backspace, sx, sy, ox, oy) {
+        var first = keys && keys[0];
         var count = (keys ? keys.length : 0) + (backspace ? 1 : 0);
         if (lastLayout && lastLayout.count === count && lastLayout.sx === sx &&
             lastLayout.sy === sy && lastLayout.ox === ox && lastLayout.oy === oy &&
@@ -114,11 +109,6 @@
           input.style.display = 'block';
           input.style.transform = 'translate(' + (ox + rect.x * sx) + 'px,' + (oy + rect.y * sy) + 'px) scale(' +
             (rect.w * sx / baseW) + ',' + (rect.h * sy / baseH) + ')';
-        }
-        toggle.style.display = 'none';
-        if (button) {
-          toggle.checked = false;
-          place(toggle, button);
         }
         for (var i = 0; i < count; i++) {
           if (!controls[i]) {

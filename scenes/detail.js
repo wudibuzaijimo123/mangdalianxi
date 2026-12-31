@@ -36,8 +36,8 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=18';
-import { drawPkOverlay, handlePkTap } from '../pk-ui.js?v=18';
+} from '../blind-keyboard.js?v=19';
+import { drawPkOverlay, handlePkTap } from '../pk-ui.js?v=19';
 
 export function prepareScene() {
   return Promise.resolve();
@@ -392,7 +392,7 @@ export function createScene() {
         ui.lbBtns = {};
         drawLeaderboardOverlay(ctx, app, ui.lbBtns);
       }
-      if (isVibrationPanelOpen() && game.vibration === 'on' && !game.showLeaderboard &&
+      if (isVibrationPanelOpen() && !game.showLeaderboard &&
           !(app.pk && app.pk.state.active && app.pk.state.phase !== 'playing')) {
         drawVibrationPanel(ctx, app, ui.vibrationBtn);
       }

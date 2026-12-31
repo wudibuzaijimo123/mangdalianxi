@@ -393,7 +393,7 @@ function loadVibrationStrength() {
     var raw = window.localStorage.getItem(VIBRATION_STRENGTH_KEY);
     if (raw !== null && raw !== '') {
       var n = Number(raw);
-      if (isFinite(n)) return Math.max(0, Math.min(100, Math.round(n)));
+      if (isFinite(n) && n > 0) return Math.max(1, Math.min(100, Math.round(n)));
     }
     var old = window.localStorage.getItem(LEGACY_VIBRATION_KEY);
     if (old === 'light') return 25;
@@ -506,7 +506,7 @@ export function setSound(idx, audio) {
 }
 
 var vibrationSession = 0;
-var vibrationPanel = { open: false, dragId: null, geo: null };
+var vibrationPanel = { open: false, dragId: null, geo: null, startStrength: 50 };
 
 export function vibrateKey(app) {
   if (game.vibration !== 'on') return;
@@ -518,7 +518,10 @@ export function vibrateKey(app) {
   var strength = game.vibrationStrength;
   app.vibrate(strength, function () {
     // A delayed failure from an earlier opt-in must not affect a new one.
-    if (session === vibrationSession) game.vibration = 'unavailable';
+    if (session === vibrationSession) {
+      game.vibration = 'unavailable';
+      closeVibrationPanel();
+    }
   });
 }
 
@@ -537,25 +540,19 @@ export function closeVibrationPanel() {
   vibrationPanel.geo = null;
 }
 
-export function toggleVibration(app) {
+/* There is no separate on/off switch: tapping the pill turns vibration on
+   (restoring the remembered strength, default 50%) and opens the slider. */
+export function enableVibration(app) {
   vibrationSession += 1;
-  game.vibration = game.vibration === 'on' ? 'off' : 'on';
-  if (game.vibration === 'on') openVibrationPanel();
-  else closeVibrationPanel();
+  game.vibration = 'on';
+  openVibrationPanel();
   vibrateKey(app);
 }
 
-/* Right (switch) half turns vibration on/off; tapping the left label half
-   while it is on opens the strength slider popover. Turning vibration on
-   always opens the slider so it can be dragged straight away. */
 export function handleVibrationTap(p, rect, app) {
   if (!hitTest(rect, p)) return false;
-  if (game.vibration !== 'on') {
-    toggleVibration(app);
-    return true;
-  }
-  if (p.x >= getVibrationLayout(rect).switchX) toggleVibration(app);
-  else openVibrationPanel();
+  if (game.vibration === 'on') openVibrationPanel();
+  else enableVibration(app);
   return true;
 }
 
@@ -572,9 +569,19 @@ function setVibrationStrengthAt(p) {
   var frac = (p.x - g.trackX1) / Math.max(1, g.trackX2 - g.trackX1);
   frac = Math.max(0, Math.min(1, frac));
   var next = Math.round(frac * 100);
-  if (next === game.vibrationStrength) return;
-  game.vibrationStrength = next;
-  saveVibrationStrength();
+  if (next === 0) {
+    // Far left = off; the last non-zero strength stays remembered for next time.
+    if (game.vibration === 'on') {
+      vibrationSession += 1;
+      game.vibration = 'off';
+    }
+    return;
+  }
+  if (next !== game.vibrationStrength) game.vibrationStrength = next;
+  if (game.vibration !== 'on') {
+    vibrationSession += 1;
+    game.vibration = 'on';
+  }
 }
 
 /* Handles tap / drag for the strength slider popover. Returns true when the
@@ -582,7 +589,7 @@ function setVibrationStrengthAt(p) {
 export function handleVibrationPanelPointer(type, p, ev, app) {
   var st = vibrationPanel;
   if (!st.open) return false;
-  if (game.vibration !== 'on') { closeVibrationPanel(); return false; }
+  if (game.vibration === 'unavailable') { closeVibrationPanel(); return false; }
   var g = st.geo;
   if (!g) return false;
   var id = vibrationPointerId(ev);
@@ -595,6 +602,7 @@ export function handleVibrationPanelPointer(type, p, ev, app) {
     }
     if (p.x >= g.trackX1 - 28 && p.x <= g.trackX2 + 28 && p.y >= g.trackY - 40 && p.y <= g.trackY + 40) {
       st.dragId = id;
+      st.startStrength = game.vibrationStrength;
       setVibrationStrengthAt(p);
     }
     return true;
@@ -609,7 +617,13 @@ export function handleVibrationPanelPointer(type, p, ev, app) {
   if (type === 'pointerup' || type === 'pointercancel') {
     if (st.dragId !== null && st.dragId === id) {
       st.dragId = null;
-      if (type === 'pointerup') vibrateKey(app);
+      if (game.vibration === 'on') {
+        saveVibrationStrength();
+        if (type === 'pointerup') vibrateKey(app);
+      } else {
+        // Released at the far-left "off" end: keep the strength from before the drag.
+        game.vibrationStrength = st.startStrength;
+      }
       return true;
     }
   }
@@ -1644,45 +1658,19 @@ export function drawPillButton(ctx, rect, label, opts, font) {
   drawFittedText(ctx, label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1, rect.w - 18, textSize, 16, font, primary || active ? '700' : '600');
 }
 
-export function getVibrationLayout(rect) {
-  var small = rect.w < 130;
-  var size = small ? (rect.w < 106 ? 17 : 19) : (rect.w >= 180 ? 24 : 21);
-  var h = size + (small ? 7 : 12);
-  var gap = small ? 6 : 10;
-  var cx = rect.x + rect.w / 2;
-  var cy = rect.y + rect.h / 2;
-  var switchX = cx + size + gap / 2 - h;
-  return {
-    small: small, size: size, h: h, gap: gap, cx: cx, cy: cy, switchX: switchX,
-    switchRect: { x: switchX, y: cy - h / 2, w: h * 2, h: h }
-  };
-}
-
 export function drawVibrationButton(ctx, rect, font) {
   var unavailable = game.vibration === 'unavailable';
   var enabled = game.vibration === 'on';
-  var L = getVibrationLayout(rect);
-  var small = L.small, size = L.size, h = L.h, gap = L.gap, cx = L.cx, cy = L.cy;
-  var label = enabled ? (vibrationStrengthWord(game.vibrationStrength) + '振') : '振动';
-  drawPillButton(ctx, rect, unavailable ? '振动不可用' : '', { radius: rect.h < 60 ? 14 : 18, fontSize: size }, font);
-  if (unavailable) return;
-
-  var x = L.switchX;
-  drawFittedText(ctx, label, cx - h - gap / 2, cy + 1, size * 2, size, 16, font, '700');
-  fillRoundRect(ctx, x, cy - h / 2, h * 2, h, h / 2);
-  ctx.fillStyle = enabled ? '#15803D' : '#647084';
-  ctx.fill();
-  ctx.fillStyle = '#FFFFFF';
-  ctx.beginPath();
-  ctx.arc(x + h * (enabled ? 1.5 : 0.5), cy, h / 2 - (small ? 3 : 4), 0, Math.PI * 2);
-  ctx.fill();
-  drawFittedText(ctx, enabled ? '开' : '关', x + h * (enabled ? 0.55 : 1.45), cy + 1, h - 6, size - 3, 16, font, '700');
+  var size = rect.w < 130 ? (rect.w < 106 ? 17 : 19) : (rect.w >= 180 ? 24 : 21);
+  var label = unavailable ? '振动不可用'
+    : enabled ? ('振动·' + vibrationStrengthWord(game.vibrationStrength)) : '振动';
+  drawPillButton(ctx, rect, label, { active: enabled, radius: rect.h < 60 ? 14 : 18, fontSize: size }, font);
 }
 
 /* Floating strength slider popover, drawn near the vibration control that
    opened it. The geometry stored here is reused by handleVibrationPanelPointer. */
 export function drawVibrationPanel(ctx, app, anchor) {
-  if (!vibrationPanel.open || game.vibration !== 'on' || !anchor) {
+  if (!vibrationPanel.open || game.vibration === 'unavailable' || !anchor) {
     vibrationPanel.geo = null;
     return;
   }
@@ -1697,7 +1685,8 @@ export function drawVibrationPanel(ctx, app, anchor) {
   var trackX1 = x + 32;
   var trackX2 = x + w - 32;
   var trackY = y + 84;
-  var strength = Math.max(0, Math.min(100, game.vibrationStrength));
+  // Slider position: far left (0%) is off, any value > 0 is on, 100% is max.
+  var strength = game.vibration === 'on' ? Math.max(1, Math.min(100, game.vibrationStrength)) : 0;
   var thumbX = trackX1 + (trackX2 - trackX1) * (strength / 100);
   vibrationPanel.geo = { x: x, y: y, w: w, h: h, trackX1: trackX1, trackX2: trackX2, trackY: trackY };
 
@@ -1721,9 +1710,9 @@ export function drawVibrationPanel(ctx, app, anchor) {
   ctx.font = '800 22px ' + app.font;
   ctx.fillText('振动强度', x + 24, y + 36);
   ctx.textAlign = 'right';
-  ctx.fillStyle = theme.accent;
+  ctx.fillStyle = strength > 0 ? theme.accent : theme.textSecondary;
   ctx.font = '800 20px ' + app.font;
-  ctx.fillText(vibrationStrengthWord(strength) + ' ' + Math.round(strength) + '%', x + w - 24, y + 36);
+  ctx.fillText(strength > 0 ? (vibrationStrengthWord(strength) + ' ' + Math.round(strength) + '%') : '关 0%', x + w - 24, y + 36);
 
   fillRoundRect(ctx, trackX1, trackY - 6, trackX2 - trackX1, 12, 6);
   ctx.fillStyle = 'rgba(120, 132, 152, 0.32)';
@@ -1744,7 +1733,7 @@ export function drawVibrationPanel(ctx, app, anchor) {
   ctx.restore();
   ctx.beginPath();
   ctx.arc(thumbX, trackY, 15, 0, Math.PI * 2);
-  ctx.strokeStyle = theme.accent;
+  ctx.strokeStyle = strength > 0 ? theme.accent : theme.textSecondary;
   ctx.lineWidth = 4;
   ctx.stroke();
 
@@ -1752,7 +1741,7 @@ export function drawVibrationPanel(ctx, app, anchor) {
   ctx.fillStyle = theme.textSecondary;
   ctx.font = '600 16px ' + app.font;
   ctx.textAlign = 'left';
-  ctx.fillText('弱', trackX1, y + 116);
+  ctx.fillText('关', trackX1, y + 116);
   ctx.textAlign = 'right';
   ctx.fillText('强', trackX2, y + 116);
 }

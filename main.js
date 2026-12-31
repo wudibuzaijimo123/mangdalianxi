@@ -11,8 +11,8 @@ import {
 import { createCloudProgress } from './cloud-progress.js?v=13';
 import { createAudioBank } from './audio-bank.js?v=13';
 import { createPkManager } from './pk-manager.js?v=13';
-import { resetRound, startPkRoundClock, game, toggleVibration } from './blind-keyboard.js?v=18';
-import { createScene as createFeedScene } from './scenes/feed.js?v=19';
+import { resetRound, startPkRoundClock, game } from './blind-keyboard.js?v=19';
+import { createScene as createFeedScene } from './scenes/feed.js?v=20';
 
 var canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
@@ -107,22 +107,19 @@ var lastSnapshot = null;
 var regions = resolveSafeRegions(null, 'feed', toDesign, viewW, viewH);
 var box = computeSafeBox(regions);
 
-// Only the standalone browser adapter supplies native iPhone tap targets.
+// Only the standalone browser adapter supplies native iPhone key tap targets.
+// There is no separate on/off switch: the slider controls vibration, and keys
+// only get native switches while vibration is on.
 var syncSwitches = typeof window.createKeyboardHaptics === 'function'
-  ? window.createKeyboardHaptics(canvas, handleKeyContact, function () {
-      if (game.vibration !== 'on') toggleVibration(app);
-      if (currentScene) currentScene.render(ctx);
-    }, audio.unlock)
+  ? window.createKeyboardHaptics(canvas, handleKeyContact, audio.unlock)
   : null;
 
 function syncHapticTargets(ui) {
   var home = ui.homeBtns && game.showHome && !pk.state.active;
   var pkOverlay = pk.state.active && pk.state.phase !== 'playing';
-  var button = null, keys = null, backspace = null;
-  if (!game.showLeaderboard) {
-    if (game.vibration !== 'on') {
-      if (!pkOverlay) button = home ? ui.homeBtns.vibrationRect : ui.vibrationBtn;
-    } else if (pkOverlay) {
+  var keys = null, backspace = null;
+  if (game.vibration === 'on' && !game.showLeaderboard) {
+    if (pkOverlay) {
       keys = ui.pkBtns.padBtns;
     } else if (!home && !game.roundComplete && ui.keyboard) {
       keys = ui.keyboard.keys;
@@ -136,7 +133,7 @@ function syncHapticTargets(ui) {
   if (!cr.width || !cr.height) return;
   var kx = cr.width / canvas.width;
   var ky = cr.height / canvas.height;
-  syncSwitches(button, keys, backspace, scale * kx, scale * ky, ox * kx, oy * ky);
+  syncSwitches(keys, backspace, scale * kx, scale * ky, ox * kx, oy * ky);
 }
 
 var app = {
@@ -189,7 +186,7 @@ function refreshLayout() {
 
 function preloadDetailModule() {
   if (!detailModulePromise) {
-    detailModulePromise = import('./scenes/detail.js?v=19');
+    detailModulePromise = import('./scenes/detail.js?v=20');
   }
   return detailModulePromise;
 }

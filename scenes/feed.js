@@ -34,8 +34,8 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=18';
-import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=18';
+} from '../blind-keyboard.js?v=19';
+import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=19';
 
 export function createScene() {
   var app = null;
@@ -452,7 +452,7 @@ export function createScene() {
         ui.lbBtns = {};
         drawLeaderboardOverlay(ctx, app, ui.lbBtns);
       }
-      if (isVibrationPanelOpen() && game.vibration === 'on' && !game.showLeaderboard &&
+      if (isVibrationPanelOpen() && !game.showLeaderboard &&
           !(app.pk && app.pk.state.active && app.pk.state.phase !== 'playing')) {
         var homeShown = game.showHome && !(app.pk && app.pk.state.active);
         // On home the popover sits above the hero title so it never blocks the mode/theme cards.
