@@ -9,7 +9,8 @@ import {
   getLiveAccuracy,
   setTheme,
   cycleSound,
-  toggleVibration,
+  handleVibrationTap,
+  vibrateStrengthAdjustable,
   toggleMode,
   skipWord,
   resetRound,
@@ -31,8 +32,8 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=15';
-import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=15';
+} from '../blind-keyboard.js?v=16';
+import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=16';
 
 export function createScene() {
   var app = null;
@@ -284,8 +285,7 @@ export function createScene() {
         cycleSound(app.audio);
         return;
       }
-      if (hitTest(ui.vibrationBtn, p)) {
-        toggleVibration(app);
+      if (handleVibrationTap(p, ui.vibrationBtn, app)) {
         return;
       }
       if (hitTest(ui.modeTopBtn, p) || hitTest(ui.switchModeBtn, p)) {
@@ -396,7 +396,7 @@ export function createScene() {
 
       var sndLabel = '键音·' + KEY_SOUNDS[game.soundIndex].label.slice(0, 2);
       drawPillButton(ctx, ui.soundBtn, sndLabel, { radius: 14, fontSize: 19 }, app.font);
-      drawVibrationButton(ctx, ui.vibrationBtn, app.font);
+      drawVibrationButton(ctx, ui.vibrationBtn, app.font, vibrateStrengthAdjustable(app));
       drawPillButton(ctx, ui.modeTopBtn, (game.mode === '26' ? '26 键 ⇄' : '9 键 ⇄'), { active: true, radius: 14, fontSize: 20 }, app.font);
 
       drawProgressDashes(ctx, ui.card.x + 18, ui.card.y + 72, ui.card.w - 36);

@@ -11,8 +11,8 @@ import {
 import { createCloudProgress } from './cloud-progress.js?v=13';
 import { createAudioBank } from './audio-bank.js?v=13';
 import { createPkManager } from './pk-manager.js?v=13';
-import { resetRound, startPkRoundClock, game, toggleVibration } from './blind-keyboard.js?v=15';
-import { createScene as createFeedScene } from './scenes/feed.js?v=16';
+import { resetRound, startPkRoundClock, game, toggleVibration } from './blind-keyboard.js?v=16';
+import { createScene as createFeedScene } from './scenes/feed.js?v=17';
 
 var canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
@@ -165,12 +165,20 @@ var app = {
   applyDesignTransform: function (c) {
     c.setTransform(scale, 0, 0, scale, ox, oy);
   },
-  vibrate: function (onFail) {
+  vibrate: function (level, onFail) {
     try {
       if (typeof dy === 'undefined' || typeof dy.vibrateShort !== 'function') return onFail();
-      dy.vibrateShort({ fail: onFail });
+      dy.vibrateShort({ strength: level, fail: onFail });
     } catch (_) {
       onFail();
+    }
+  },
+  canAdjustVibration: function () {
+    try {
+      return typeof dy !== 'undefined' && !!dy &&
+        typeof dy.vibrationStrengthSupported === 'function' && dy.vibrationStrengthSupported();
+    } catch (_) {
+      return false;
     }
   }
 };
@@ -189,7 +197,7 @@ function refreshLayout() {
 
 function preloadDetailModule() {
   if (!detailModulePromise) {
-    detailModulePromise = import('./scenes/detail.js?v=16');
+    detailModulePromise = import('./scenes/detail.js?v=17');
   }
   return detailModulePromise;
 }

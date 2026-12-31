@@ -145,9 +145,14 @@
     vibrateBrowser(options);
   }
 
+  // 0 弱 / 1 中 / 2 强 (blind-keyboard.js VIBRATION_LEVELS ids)
+  var VIBRATION_MS = { light: 8, medium: 16, heavy: 30 };
+
   function vibrateBrowser(options) {
+    var strength = options && options.strength;
+    var ms = VIBRATION_MS[strength] || 10;
     try {
-      if (typeof navigator.vibrate === 'function' && navigator.vibrate(10) !== false) return;
+      if (typeof navigator.vibrate === 'function' && navigator.vibrate(ms) !== false) return;
     } catch (_) {}
     if (options && options.fail) options.fail({ errMsg: 'vibrateShort:fail unavailable' });
   }
@@ -209,12 +214,20 @@
       if (native && typeof native.vibrateShort === 'function') {
         try {
           var request = { fail: function () { requestBrowserVibration(options); } };
-          if (!host) request.type = 'light';
+          var strength = options && options.strength;
+          if (!host) request.type = (strength === 'medium' || strength === 'heavy') ? strength : 'light';
           native.vibrateShort(request);
           return;
         } catch (_) {}
       }
       requestBrowserVibration(options);
+    },
+    // WX vibrateShort({type}) and Android navigator.vibrate(ms) can vary
+    // intensity; the iPhone native switch tick and Douyin's API are fixed.
+    vibrationStrengthSupported: function () {
+      if (global.createKeyboardHaptics || host) return false;
+      if (global.wx && typeof global.wx.vibrateShort === 'function') return true;
+      return typeof navigator.vibrate === 'function';
     },
     loadArchive: function () {
       return new Promise(function (resolve) {

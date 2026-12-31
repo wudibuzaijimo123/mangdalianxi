@@ -384,11 +384,41 @@ function createKeyAnimMap() {
   return map;
 }
 
+export var VIBRATION_LEVELS = [
+  { id: 'light', word: '弱振' },
+  { id: 'medium', word: '中振' },
+  { id: 'heavy', word: '强振' }
+];
+var DEFAULT_VIBRATION_LEVEL = 1; // 默认中档
+var VIBRATION_LEVEL_KEY = 'blind_keyboard_vibration_strength_v1';
+
+function loadVibrationLevel() {
+  try {
+    var saved = window.localStorage.getItem(VIBRATION_LEVEL_KEY);
+    for (var i = 0; i < VIBRATION_LEVELS.length; i++) {
+      if (VIBRATION_LEVELS[i].id === saved) return i;
+    }
+  } catch (_) {}
+  return DEFAULT_VIBRATION_LEVEL;
+}
+
+function saveVibrationLevel() {
+  try {
+    window.localStorage.setItem(VIBRATION_LEVEL_KEY, VIBRATION_LEVELS[game.vibrationLevel].id);
+  } catch (_) {}
+}
+
+export function vibrationLevelId() {
+  var level = VIBRATION_LEVELS[game.vibrationLevel] || VIBRATION_LEVELS[DEFAULT_VIBRATION_LEVEL];
+  return level.id;
+}
+
 export const game = {
   mode: '26',            // '26' | '9'
   themeIndex: 0,         // Default: 象牙白
   soundIndex: 0,         // 0: 麻将音, 1: 青轴脆响, 2: 茶轴轻敲
   vibration: 'off',      // Opt in for this session only, shared by both scenes.
+  vibrationLevel: loadVibrationLevel(), // 0 弱 / 1 中（默认）/ 2 强
   packIndex: 0,          // Default: 随机混抽 (120 words shuffled!)
   deck: [],              // Shuffled queue for current round & skips
   deckCursor: 0,
@@ -482,7 +512,8 @@ export function vibrateKey(app) {
     return;
   }
   var session = vibrationSession;
-  app.vibrate(function () {
+  var level = vibrationLevelId();
+  app.vibrate(level, function () {
     // A delayed failure from an earlier opt-in must not affect a new one.
     if (session === vibrationSession) game.vibration = 'unavailable';
   });
@@ -492,6 +523,34 @@ export function toggleVibration(app) {
   vibrationSession += 1;
   game.vibration = game.vibration === 'on' ? 'off' : 'on';
   vibrateKey(app);
+}
+
+export function vibrateStrengthAdjustable(app) {
+  try {
+    return !!(app && typeof app.canAdjustVibration === 'function' && app.canAdjustVibration());
+  } catch (_) {
+    return false;
+  }
+}
+
+export function cycleVibrationLevel(app) {
+  game.vibrationLevel = (game.vibrationLevel + 1) % VIBRATION_LEVELS.length;
+  saveVibrationLevel();
+  vibrateKey(app);
+}
+
+/* Right (switch) half turns vibration on/off; when it is on and the platform
+   can vary intensity, tapping the left label half cycles 弱振 → 中振 → 强振
+   and previews the new level immediately. */
+export function handleVibrationTap(p, rect, app) {
+  if (!hitTest(rect, p)) return false;
+  if (game.vibration !== 'on' || !vibrateStrengthAdjustable(app)) {
+    toggleVibration(app);
+    return true;
+  }
+  if (p.x >= getVibrationLayout(rect).switchX) toggleVibration(app);
+  else cycleVibrationLevel(app);
+  return true;
 }
 
 export function toggleMode(audio) {
@@ -1522,20 +1581,32 @@ export function drawPillButton(ctx, rect, label, opts, font) {
   drawFittedText(ctx, label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1, rect.w - 18, textSize, 16, font, primary || active ? '700' : '600');
 }
 
-export function drawVibrationButton(ctx, rect, font) {
-  var unavailable = game.vibration === 'unavailable';
-  var enabled = game.vibration === 'on';
+export function getVibrationLayout(rect) {
   var small = rect.w < 130;
   var size = small ? (rect.w < 106 ? 17 : 19) : (rect.w >= 180 ? 24 : 21);
+  var h = size + (small ? 7 : 12);
+  var gap = small ? 6 : 10;
+  var cx = rect.x + rect.w / 2;
+  var cy = rect.y + rect.h / 2;
+  var switchX = cx + size + gap / 2 - h;
+  return {
+    small: small, size: size, h: h, gap: gap, cx: cx, cy: cy, switchX: switchX,
+    switchRect: { x: switchX, y: cy - h / 2, w: h * 2, h: h }
+  };
+}
+
+export function drawVibrationButton(ctx, rect, font, adjustable) {
+  var unavailable = game.vibration === 'unavailable';
+  var enabled = game.vibration === 'on';
+  var L = getVibrationLayout(rect);
+  var small = L.small, size = L.size, h = L.h, gap = L.gap, cx = L.cx, cy = L.cy;
+  var strength = VIBRATION_LEVELS[game.vibrationLevel] || VIBRATION_LEVELS[DEFAULT_VIBRATION_LEVEL];
+  var label = enabled && adjustable ? strength.word : '振动';
   drawPillButton(ctx, rect, unavailable ? '振动不可用' : '', { radius: rect.h < 60 ? 14 : 18, fontSize: size }, font);
   if (unavailable) return;
 
-  var cx = rect.x + rect.w / 2;
-  var cy = rect.y + rect.h / 2;
-  var h = size + (small ? 7 : 12);
-  var gap = small ? 6 : 10;
-  var x = cx + size + gap / 2 - h;
-  drawFittedText(ctx, '振动', cx - h - gap / 2, cy + 1, size * 2, size, 16, font, '700');
+  var x = L.switchX;
+  drawFittedText(ctx, label, cx - h - gap / 2, cy + 1, size * 2, size, 16, font, '700');
   fillRoundRect(ctx, x, cy - h / 2, h * 2, h, h / 2);
   ctx.fillStyle = enabled ? '#15803D' : '#647084';
   ctx.fill();
