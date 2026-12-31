@@ -11,8 +11,8 @@ import {
 import { createCloudProgress } from './cloud-progress.js?v=13';
 import { createAudioBank } from './audio-bank.js?v=13';
 import { createPkManager } from './pk-manager.js?v=13';
-import { resetRound, startPkRoundClock, game } from './blind-keyboard.js?v=14';
-import { createScene as createFeedScene } from './scenes/feed.js?v=14';
+import { resetRound, startPkRoundClock, game } from './blind-keyboard.js?v=15';
+import { createScene as createFeedScene } from './scenes/feed.js?v=15';
 
 var canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
@@ -156,7 +156,7 @@ function refreshLayout() {
 
 function preloadDetailModule() {
   if (!detailModulePromise) {
-    detailModulePromise = import('./scenes/detail.js?v=14');
+    detailModulePromise = import('./scenes/detail.js?v=15');
   }
   return detailModulePromise;
 }

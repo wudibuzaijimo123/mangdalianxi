@@ -1525,21 +1525,23 @@ export function drawPillButton(ctx, rect, label, opts, font) {
 export function drawVibrationButton(ctx, rect, font) {
   var unavailable = game.vibration === 'unavailable';
   var enabled = game.vibration === 'on';
-  var size = rect.w >= 180 ? 24 : 21;
-  drawPillButton(ctx, rect, unavailable ? '振动不可用' : '', { radius: 18, fontSize: size }, font);
+  var small = rect.w < 130;
+  var size = small ? (rect.w < 106 ? 17 : 19) : (rect.w >= 180 ? 24 : 21);
+  drawPillButton(ctx, rect, unavailable ? '振动不可用' : '', { radius: rect.h < 60 ? 14 : 18, fontSize: size }, font);
   if (unavailable) return;
 
   var cx = rect.x + rect.w / 2;
   var cy = rect.y + rect.h / 2;
-  var x = cx - 5;
-  var h = size + 12;
-  drawFittedText(ctx, '振动', cx - size - 14, cy + 1, size * 2, size, 18, font, '700');
+  var h = size + (small ? 7 : 12);
+  var gap = small ? 6 : 10;
+  var x = cx + size + gap / 2 - h;
+  drawFittedText(ctx, '振动', cx - h - gap / 2, cy + 1, size * 2, size, 16, font, '700');
   fillRoundRect(ctx, x, cy - h / 2, h * 2, h, h / 2);
   ctx.fillStyle = enabled ? '#15803D' : '#647084';
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
-  ctx.arc(x + h * (enabled ? 1.5 : 0.5), cy, h / 2 - 4, 0, Math.PI * 2);
+  ctx.arc(x + h * (enabled ? 1.5 : 0.5), cy, h / 2 - (small ? 3 : 4), 0, Math.PI * 2);
   ctx.fill();
   drawFittedText(ctx, enabled ? '开' : '关', x + h * (enabled ? 0.55 : 1.45), cy + 1, h - 6, size - 3, 16, font, '700');
 }

@@ -31,8 +31,8 @@ import {
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=14';
-import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=14';
+} from '../blind-keyboard.js?v=15';
+import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=15';
 
 export function createScene() {
   var app = null;
@@ -74,7 +74,7 @@ export function createScene() {
     compact = availH < 1040;
     var headerH = compact ? 48 : 54;
     var statusH = compact ? 80 : 90;
-    var actH = 88;
+    var actH = compact ? 74 : 84;
     var themeH = compact ? 62 : 70;
     var ctaH = compact ? 76 : 86;
     var gap = compact ? 12 : 16;
@@ -104,8 +104,13 @@ export function createScene() {
     ui.card = { x: cardX, y: cardTop, w: cardW, h: cardBottom - cardTop };
     ui.detailBtn = { x: innerLeft, y: ctaY, w: innerW, h: ctaH };
 
-    ui.soundBtn = { x: cardX + cardW - 266, y: cardTop + 14, w: 130, h: 46 };
-    ui.modeTopBtn = { x: cardX + cardW - 128, y: cardTop + 14, w: 112, h: 46 };
+    var optionW = Math.max(98, Math.round(cardW * 0.16));
+    var modeW = Math.max(84, Math.round(cardW * 0.14));
+    var optionGap = cardW < 620 ? 6 : 8;
+    var optionY = cardTop + 14;
+    ui.modeTopBtn = { x: cardX + cardW - 16 - modeW, y: optionY, w: modeW, h: 46 };
+    ui.vibrationBtn = { x: ui.modeTopBtn.x - optionGap - optionW, y: optionY, w: optionW, h: 46 };
+    ui.soundBtn = { x: ui.vibrationBtn.x - optionGap - optionW, y: optionY, w: optionW, h: 46 };
 
     var themeY = cardBottom - themeH - 16;
     var themeGap = 10;
@@ -122,9 +127,10 @@ export function createScene() {
     }
 
     var actY = themeY - gap - actH;
-    ui.vibrationBtn = { x: innerLeft, y: actY, w: themeW, h: actH };
-    ui.skipBtn = { x: innerLeft + themeW + themeGap, y: actY, w: themeW, h: actH };
-    ui.switchModeBtn = { x: innerLeft + 2 * (themeW + themeGap), y: actY, w: themeW, h: actH };
+    var skipW = Math.round(innerW * 0.35);
+    var btnGap = 12;
+    ui.skipBtn = { x: innerLeft, y: actY, w: skipW, h: actH };
+    ui.switchModeBtn = { x: innerLeft + skipW + btnGap, y: actY, w: innerW - skipW - btnGap, h: actH };
 
     var kbProbe = buildKeyboardLayout(cx, 0, innerW, maxKbH);
     var kbTop = actY - gap - kbProbe.chassis.h;
@@ -368,23 +374,29 @@ export function createScene() {
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      /* Live Timer + Live Accuracy + Round Progress + Sound + Mode */
+      /* Fit the three stats into the space left of the keyboard controls. */
+      var statX = ui.card.x + 16;
       var statY = ui.card.y + 37;
+      var statsW = ui.soundBtn.x - statX - 8;
+      var timeW = Math.round(statsW * 0.31);
+      var accuracyW = Math.round(statsW * 0.43);
+      var progressW = statsW - timeW - accuracyW;
       var sec = getLiveElapsedSec();
       var acc = getLiveAccuracy();
       ctx.textAlign = 'left';
       ctx.fillStyle = theme.accent;
-      drawFittedText(ctx, sec.toFixed(1) + 's', ui.card.x + 18, statY, 108, 27, 20, app.font, '800');
+      drawFittedText(ctx, sec.toFixed(1) + 's', statX, statY, timeW - 6, 27, 15, app.font, '800');
 
       ctx.fillStyle = acc >= 85 ? theme.perfect : acc >= 60 ? theme.near : theme.miss;
-      drawFittedText(ctx, '准率 ' + acc + '%', ui.card.x + 126, statY, 146, 24, 18, app.font, '700');
+      drawFittedText(ctx, '准率 ' + acc + '%', statX + timeW, statY, accuracyW - 4, 24, 16, app.font, '700');
 
       ctx.textAlign = 'center';
       ctx.fillStyle = theme.textSecondary;
-      drawFittedText(ctx, game.wordResults.length + '/' + ROUND_SIZE, ui.card.x + 360, statY, 96, 22, 17, app.font, '600');
+      drawFittedText(ctx, game.wordResults.length + '/' + ROUND_SIZE, statX + statsW - progressW / 2, statY, progressW - 4, 22, 16, app.font, '600');
 
       var sndLabel = '键音·' + KEY_SOUNDS[game.soundIndex].label.slice(0, 2);
       drawPillButton(ctx, ui.soundBtn, sndLabel, { radius: 14, fontSize: 19 }, app.font);
+      drawVibrationButton(ctx, ui.vibrationBtn, app.font);
       drawPillButton(ctx, ui.modeTopBtn, (game.mode === '26' ? '26 键 ⇄' : '9 键 ⇄'), { active: true, radius: 14, fontSize: 20 }, app.font);
 
       drawProgressDashes(ctx, ui.card.x + 18, ui.card.y + 72, ui.card.w - 36);
@@ -408,7 +420,6 @@ export function createScene() {
         drawKeyboard(ctx, ui.keyboard, app.font);
       }
 
-      drawVibrationButton(ctx, ui.vibrationBtn, app.font);
       drawPillButton(ctx, ui.skipBtn, pkActivePlaying ? 'PK同题中' : '换个词', { radius: 18, fontSize: compact ? 23 : 25 }, app.font);
       drawPillButton(ctx, ui.switchModeBtn, pkActivePlaying ? ('锁定 ' + (game.mode === '9' ? '9 键' : '26 键') + ' PK') : (game.mode === '26' ? '切换 9 键 →' : '切换 26 键 →'), { radius: 18, fontSize: compact ? 23 : 25 }, app.font);
 
