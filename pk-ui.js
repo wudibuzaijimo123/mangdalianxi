@@ -5,6 +5,8 @@ import {
   game,
   getTheme,
   setTheme,
+  toggleVibration,
+  vibrateKey,
   getLiveElapsedSec,
   getLiveAccuracy,
   computeRoundStats,
@@ -12,8 +14,9 @@ import {
   fillRoundRect,
   hitTest,
   drawFullBleedBackground,
-  drawPillButton
-} from './blind-keyboard.js?v=13';
+  drawPillButton,
+  drawVibrationButton
+} from './blind-keyboard.js?v=14';
 
 export function drawHomeModeOverlay(ctx, app, out) {
   var theme = getTheme();
@@ -30,7 +33,7 @@ export function drawHomeModeOverlay(ctx, app, out) {
   var leftX = Math.round(cx - cardW / 2);
   var compact = availH < 1040;
   var cH = compact ? 154 : 168;
-  var totalH = (compact ? 174 : 196) + cH * 2 + 20 + 22 + 70 + 18 + 60;
+  var totalH = (compact ? 174 : 196) + cH * 2 + 20 + 22 + 88 + 18 + 60;
   var topY = Math.round(sa.top + Math.max(10, (availH - totalH) * 0.44));
 
   ctx.textAlign = 'center';
@@ -100,14 +103,15 @@ export function drawHomeModeOverlay(ctx, app, out) {
   var pkTag = { x: pkRect.x + pkRect.w - 132, y: pkRect.y + 24, w: 106, h: 46 };
   drawPillButton(ctx, pkTag, '开战 →', { primary: true, radius: 14, fontSize: 20 }, app.font);
 
-  /* Local Leaderboard button */
-  var lbRect = { x: leftX, y: c2Y + cH + 22, w: cardW, h: 70 };
+  var thGap = 10;
+  var thW = Math.floor((cardW - thGap * 2) / 3);
+  var vibrationRect = { x: leftX, y: c2Y + cH + 22, w: thW, h: 88 };
+  var lbRect = { x: leftX + thW + thGap, y: vibrationRect.y, w: cardW - thW - thGap, h: vibrationRect.h };
+  drawVibrationButton(ctx, vibrationRect, app.font);
   drawPillButton(ctx, lbRect, '个人本地排行榜（用时 · 准确率）', { radius: 20, fontSize: 22 }, app.font);
 
   /* Theme selector strip cleanly at bottom */
-  var thY = lbRect.y + 70 + 18;
-  var thGap = 10;
-  var thW = Math.floor((cardW - thGap * 2) / 3);
+  var thY = lbRect.y + lbRect.h + 18;
   var themeBtns = [];
   for (var t = 0; t < THEMES.length; t++) {
     var tr = { index: t, x: leftX + t * (thW + thGap), y: thY, w: thW, h: 58 };
@@ -118,6 +122,7 @@ export function drawHomeModeOverlay(ctx, app, out) {
   if (out) {
     out.soloRect = soloRect;
     out.pkRect = pkRect;
+    out.vibrationRect = vibrationRect;
     out.lbRect = lbRect;
     out.themeBtns = themeBtns;
   }
@@ -132,6 +137,10 @@ export function handleHomeModeTap(p, out, app) {
   if (hitTest(out.pkRect, p)) {
     game.showHome = false;
     if (app && app.pk) app.pk.openEntry();
+    return true;
+  }
+  if (hitTest(out.vibrationRect, p)) {
+    toggleVibration(app);
     return true;
   }
   if (hitTest(out.lbRect, p)) {
@@ -603,6 +612,8 @@ export function handlePkTap(p, out, app, onModeToggle) {
         if (pb.val === '清空') pk.state.inputCode = '';
         else if (pb.val === '删') pk.state.inputCode = pk.state.inputCode.slice(0, -1);
         else if (pk.state.inputCode.length < 4) pk.state.inputCode += pb.val;
+        else return true;
+        vibrateKey(app);
         return true;
       }
     }

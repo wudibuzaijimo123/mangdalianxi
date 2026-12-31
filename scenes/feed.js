@@ -9,6 +9,7 @@ import {
   getLiveAccuracy,
   setTheme,
   cycleSound,
+  toggleVibration,
   toggleMode,
   skipWord,
   resetRound,
@@ -25,12 +26,13 @@ import {
   buildKeyboardLayout,
   drawKeyboard,
   drawPillButton,
+  drawVibrationButton,
   drawEffects,
   drawCompletionCard,
   drawLeaderboardOverlay,
   handleLeaderboardTap
-} from '../blind-keyboard.js?v=13';
-import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=13';
+} from '../blind-keyboard.js?v=14';
+import { drawHomeModeOverlay, handleHomeModeTap, drawPkLiveBar, drawPkOverlay, handlePkTap } from '../pk-ui.js?v=14';
 
 export function createScene() {
   var app = null;
@@ -40,6 +42,7 @@ export function createScene() {
     pkBtn: null,
     boardBtn: null,
     soundBtn: null,
+    vibrationBtn: null,
     modeTopBtn: null,
     keyboard: null,
     skipBtn: null,
@@ -71,7 +74,7 @@ export function createScene() {
     compact = availH < 1040;
     var headerH = compact ? 48 : 54;
     var statusH = compact ? 80 : 90;
-    var actH = compact ? 74 : 84;
+    var actH = 88;
     var themeH = compact ? 62 : 70;
     var ctaH = compact ? 76 : 86;
     var gap = compact ? 12 : 16;
@@ -119,10 +122,9 @@ export function createScene() {
     }
 
     var actY = themeY - gap - actH;
-    var skipW = Math.round(innerW * 0.35);
-    var btnGap = 12;
-    ui.skipBtn = { x: innerLeft, y: actY, w: skipW, h: actH };
-    ui.switchModeBtn = { x: innerLeft + skipW + btnGap, y: actY, w: innerW - skipW - btnGap, h: actH };
+    ui.vibrationBtn = { x: innerLeft, y: actY, w: themeW, h: actH };
+    ui.skipBtn = { x: innerLeft + themeW + themeGap, y: actY, w: themeW, h: actH };
+    ui.switchModeBtn = { x: innerLeft + 2 * (themeW + themeGap), y: actY, w: themeW, h: actH };
 
     var kbProbe = buildKeyboardLayout(cx, 0, innerW, maxKbH);
     var kbTop = actY - gap - kbProbe.chassis.h;
@@ -276,6 +278,10 @@ export function createScene() {
         cycleSound(app.audio);
         return;
       }
+      if (hitTest(ui.vibrationBtn, p)) {
+        toggleVibration(app);
+        return;
+      }
       if (hitTest(ui.modeTopBtn, p) || hitTest(ui.switchModeBtn, p)) {
         if (app.pk && app.pk.state.active && app.pk.state.phase === 'playing') return;
         toggleMode(app.audio);
@@ -402,6 +408,7 @@ export function createScene() {
         drawKeyboard(ctx, ui.keyboard, app.font);
       }
 
+      drawVibrationButton(ctx, ui.vibrationBtn, app.font);
       drawPillButton(ctx, ui.skipBtn, pkActivePlaying ? 'PK同题中' : '换个词', { radius: 18, fontSize: compact ? 23 : 25 }, app.font);
       drawPillButton(ctx, ui.switchModeBtn, pkActivePlaying ? ('锁定 ' + (game.mode === '9' ? '9 键' : '26 键') + ' PK') : (game.mode === '26' ? '切换 9 键 →' : '切换 26 键 →'), { radius: 18, fontSize: compact ? 23 : 25 }, app.font);
 

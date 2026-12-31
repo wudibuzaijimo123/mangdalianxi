@@ -388,6 +388,7 @@ export const game = {
   mode: '26',            // '26' | '9'
   themeIndex: 0,         // Default: 象牙白
   soundIndex: 0,         // 0: 麻将音, 1: 青轴脆响, 2: 茶轴轻敲
+  vibration: 'off',      // Opt in for this session only, shared by both scenes.
   packIndex: 0,          // Default: 随机混抽 (120 words shuffled!)
   deck: [],              // Shuffled queue for current round & skips
   deckCursor: 0,
@@ -470,6 +471,27 @@ export function cycleSound(audio) {
 export function setSound(idx, audio) {
   game.soundIndex = ((idx % KEY_SOUNDS.length) + KEY_SOUNDS.length) % KEY_SOUNDS.length;
   if (audio) audio.playKey(KEY_SOUNDS[game.soundIndex].id);
+}
+
+var vibrationSession = 0;
+
+export function vibrateKey(app) {
+  if (game.vibration !== 'on') return;
+  if (!app || typeof app.vibrate !== 'function') {
+    game.vibration = 'unavailable';
+    return;
+  }
+  var session = vibrationSession;
+  app.vibrate(function () {
+    // A delayed failure from an earlier opt-in must not affect a new one.
+    if (session === vibrationSession) game.vibration = 'unavailable';
+  });
+}
+
+export function toggleVibration(app) {
+  vibrationSession += 1;
+  game.vibration = game.vibration === 'on' ? 'off' : 'on';
+  vibrateKey(app);
 }
 
 export function toggleMode(audio) {
@@ -629,6 +651,7 @@ function spawnFX(rect, color, big) {
 
 export function pressBackspace(rect, app) {
   if (game.roundComplete || game.wordTransitionTimer > 0) return;
+  vibrateKey(app);
   var anim = game.keyAnims.backspace;
   if (anim) { anim.press = 1; anim.flash = 0.65; anim.flashKind = 'near'; }
   if (app && app.audio) app.audio.playBackspace();
@@ -660,6 +683,7 @@ export function pressKey(keyId, rect, app) {
   var theme = getTheme();
   var soundId = KEY_SOUNDS[game.soundIndex].id;
 
+  vibrateKey(app);
   if (app && app.audio) {
     app.audio.playKey(soundId);
   }
@@ -684,7 +708,6 @@ export function pressKey(keyId, rect, app) {
     game.score += gained;
     fxColor = theme.perfect;
     game.feedbackText = game.combo >= 3 ? '命中 · ' + game.combo + ' 连击!  +' + gained : '精准命中  +' + gained;
-    if (app && typeof app.vibrate === 'function') app.vibrate();
   } else if (hit.kind === 'near') {
     game.nearKeys += 1;
     game.combo = 0;
@@ -1497,6 +1520,28 @@ export function drawPillButton(ctx, rect, label, opts, font) {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = primary ? theme.ctaText : danger ? theme.miss : active ? theme.pillActiveText : theme.textPrimary;
   drawFittedText(ctx, label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1, rect.w - 18, textSize, 16, font, primary || active ? '700' : '600');
+}
+
+export function drawVibrationButton(ctx, rect, font) {
+  var unavailable = game.vibration === 'unavailable';
+  var enabled = game.vibration === 'on';
+  var size = rect.w >= 180 ? 24 : 21;
+  drawPillButton(ctx, rect, unavailable ? '振动不可用' : '', { radius: 18, fontSize: size }, font);
+  if (unavailable) return;
+
+  var cx = rect.x + rect.w / 2;
+  var cy = rect.y + rect.h / 2;
+  var x = cx - 5;
+  var h = size + 12;
+  drawFittedText(ctx, '振动', cx - size - 14, cy + 1, size * 2, size, 18, font, '700');
+  fillRoundRect(ctx, x, cy - h / 2, h * 2, h, h / 2);
+  ctx.fillStyle = enabled ? '#15803D' : '#647084';
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.arc(x + h * (enabled ? 1.5 : 0.5), cy, h / 2 - 4, 0, Math.PI * 2);
+  ctx.fill();
+  drawFittedText(ctx, enabled ? '开' : '关', x + h * (enabled ? 0.55 : 1.45), cy + 1, h - 6, size - 3, 16, font, '700');
 }
 
 export function drawEffects(ctx, font) {

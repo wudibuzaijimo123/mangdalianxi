@@ -63,6 +63,25 @@
     });
   }
 
+  // On the very first tap, browsers grant vibration access on release.
+  var pendingVibration = null;
+  function vibrateShort(options) {
+    try {
+      if (typeof navigator.vibrate === 'function' && navigator.vibrate(10) !== false) return;
+    } catch (_) {}
+    if (options && options.fail) options.fail({ errMsg: 'vibrateShort:fail unavailable' });
+  }
+
+  function clearPendingVibration() {
+    pendingVibration = null;
+  }
+  document.addEventListener('touchstart', clearPendingVibration, true);
+  document.addEventListener('touchcancel', clearPendingVibration);
+  document.addEventListener('touchend', function () {
+    if (pendingVibration && !document.hidden) vibrateShort(pendingVibration);
+    clearPendingVibration();
+  });
+
   global.dy = {
     deferFeedReady: function () {
       var done = false;
@@ -102,10 +121,12 @@
       emitSafeArea();
       emitLifecycle('scene');
     },
-    vibrateShort: function () {
-      try {
-        if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(10);
-      } catch (_) {}
+    vibrateShort: function (options) {
+      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+        pendingVibration = options || {};
+        return;
+      }
+      vibrateShort(options);
     },
     loadArchive: function () {
       return new Promise(function (resolve) {
