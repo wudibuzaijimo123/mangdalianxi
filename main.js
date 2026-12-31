@@ -11,8 +11,8 @@ import {
 import { createCloudProgress } from './cloud-progress.js?v=13';
 import { createAudioBank } from './audio-bank.js?v=13';
 import { createPkManager } from './pk-manager.js?v=13';
-import { resetRound, startPkRoundClock, game } from './blind-keyboard.js?v=15';
-import { createScene as createFeedScene } from './scenes/feed.js?v=15';
+import { resetRound, startPkRoundClock, game, toggleVibration } from './blind-keyboard.js?v=15';
+import { createScene as createFeedScene } from './scenes/feed.js?v=16';
 
 var canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
@@ -107,8 +107,41 @@ var lastSnapshot = null;
 var regions = resolveSafeRegions(null, 'feed', toDesign, viewW, viewH);
 var box = computeSafeBox(regions);
 
+// Only the standalone browser adapter supplies native iPhone tap targets.
+var syncSwitches = typeof window.createKeyboardHaptics === 'function'
+  ? window.createKeyboardHaptics(canvas, handleKeyContact, function () {
+      if (game.vibration !== 'on') toggleVibration(app);
+      if (currentScene) currentScene.render(ctx);
+    }, audio.unlock)
+  : null;
+
+function syncHapticTargets(ui) {
+  var home = ui.homeBtns && game.showHome && !pk.state.active;
+  var pkOverlay = pk.state.active && pk.state.phase !== 'playing';
+  var button = null, keys = null, backspace = null;
+  if (!game.showLeaderboard) {
+    if (game.vibration !== 'on') {
+      if (!pkOverlay) button = home ? ui.homeBtns.vibrationRect : ui.vibrationBtn;
+    } else if (pkOverlay) {
+      keys = ui.pkBtns.padBtns;
+    } else if (!home && !game.roundComplete && ui.keyboard) {
+      keys = ui.keyboard.keys;
+      backspace = ui.keyboard.backspace;
+    }
+  }
+  // Map design coordinates through the canvas CSS box that is on screen right
+  // now. During address-bar resizes the box is briefly stretched/shortened
+  // relative to the bitmap, so scale/dpr alone would drift off the keys.
+  var cr = canvas.getBoundingClientRect();
+  if (!cr.width || !cr.height) return;
+  var kx = cr.width / canvas.width;
+  var ky = cr.height / canvas.height;
+  syncSwitches(button, keys, backspace, scale * kx, scale * ky, ox * kx, oy * ky);
+}
+
 var app = {
   canvas: canvas,
+  syncHapticTargets: syncSwitches ? syncHapticTargets : null,
   get viewW() { return viewW; },
   get viewH() { return viewH; },
   get font() { return fontFamily; },
@@ -156,7 +189,7 @@ function refreshLayout() {
 
 function preloadDetailModule() {
   if (!detailModulePromise) {
-    detailModulePromise = import('./scenes/detail.js?v=15');
+    detailModulePromise = import('./scenes/detail.js?v=16');
   }
   return detailModulePromise;
 }
@@ -268,15 +301,19 @@ canvas.addEventListener('touchmove', function (e) {
   if (e.cancelable) e.preventDefault();
 }, { passive: false });
 
-canvas.addEventListener('pointerdown', function (e) {
-  /* Touch taps are handled exclusively by multi-thumb touchstart above (prevents pointerdown->touchstart double fire) */
-  if (e.pointerType === 'touch' || performance.now() - lastTouchHandledAt < 500) return;
+function handleKeyContact(e) {
   audio.unlock();
   var p = pointerToDesign(e);
-  if (currentScene && typeof currentScene.onPointer === 'function') {
+  if (!paused && currentScene && typeof currentScene.onPointer === 'function') {
     currentScene.onPointer('pointerdown', p, e);
     currentScene.render(ctx);
   }
+}
+
+canvas.addEventListener('pointerdown', function (e) {
+  /* Touch taps are handled exclusively by multi-thumb touchstart above (prevents pointerdown->touchstart double fire) */
+  if (e.pointerType === 'touch' || performance.now() - lastTouchHandledAt < 500) return;
+  handleKeyContact(e);
 }, { passive: true });
 
 ['pointermove', 'pointerup', 'pointercancel'].forEach(function (evName) {

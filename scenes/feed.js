@@ -448,6 +448,7 @@ export function createScene() {
         ui.lbBtns = {};
         drawLeaderboardOverlay(ctx, app, ui.lbBtns);
       }
+      if (app.syncHapticTargets) app.syncHapticTargets(ui);
     }
   };
 }

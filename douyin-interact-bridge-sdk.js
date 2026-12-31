@@ -2,6 +2,7 @@
 (function (global) {
   if (global.dy && global.dy.__official) return;
 
+  var host = global.dy && typeof global.dy.vibrateShort === 'function' ? global.dy : null;
   var scene = 'feed';
   var visible = !document.hidden;
   var lifecycleListeners = [];
@@ -63,9 +64,88 @@
     });
   }
 
+  // iPhone WebKit gives native switches a system tap. The finger must hit
+  // the actual control, so align them with the visible canvas targets.
+  var iphone = /iPhone/.test(navigator.userAgent + ' ' + navigator.platform);
+  var iosVersion = navigator.userAgent.match(/OS (\d+)[_.]/);
+  if (!host && iphone && (!iosVersion || Number(iosVersion[1]) >= 18) &&
+      'switch' in document.createElement('input')) {
+    global.createKeyboardHaptics = function (canvas, press, enable, unlockAudio) {
+      var layer = document.createElement('div');
+      layer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none';
+      canvas.parentNode.appendChild(layer);
+      var controls = [];
+      var lastLayout = null;
+
+      function makeSwitch() {
+        var input = document.createElement('input');
+        input.type = 'checkbox';
+        input.setAttribute('switch', '');
+        input.tabIndex = -1;
+        input.style.cssText = 'position:absolute;left:0;top:0;margin:0;opacity:0;pointer-events:auto;transform-origin:0 0;touch-action:manipulation;-webkit-appearance:auto;appearance:auto';
+        layer.appendChild(input);
+        return input;
+      }
+
+      var toggle = makeSwitch();
+      toggle.setAttribute('aria-label', '开启按键振动');
+      toggle.addEventListener('change', enable);
+      var baseW = toggle.offsetWidth || 51;
+      var baseH = toggle.offsetHeight || 31;
+      layer.addEventListener('touchend', unlockAudio, { passive: true });
+
+      // sx/sy: CSS pixels per design unit; ox/oy: CSS offset inside the
+      // canvas box. main.js derives them from the live canvas rect, so the
+      // native switches follow the canvas even while the mobile browser's
+      // address bar expands or collapses and stretches the CSS box.
+      return function (button, keys, backspace, sx, sy, ox, oy) {
+        // Home and PK draw fresh rectangles every frame. Only update the
+        // controls when the visible layout changes, never on each keystroke.
+        var first = button || (keys && keys[0]);
+        var count = (keys ? keys.length : 0) + (backspace ? 1 : 0);
+        if (lastLayout && lastLayout.count === count && lastLayout.sx === sx &&
+            lastLayout.sy === sy && lastLayout.ox === ox && lastLayout.oy === oy &&
+            (lastLayout.first === first || (first && lastLayout.first &&
+              lastLayout.first.x === first.x && lastLayout.first.y === first.y &&
+              lastLayout.first.w === first.w && lastLayout.first.h === first.h))) return;
+        lastLayout = { first: first, count: count, sx: sx, sy: sy, ox: ox, oy: oy };
+
+        function place(input, rect) {
+          input.style.display = 'block';
+          input.style.transform = 'translate(' + (ox + rect.x * sx) + 'px,' + (oy + rect.y * sy) + 'px) scale(' +
+            (rect.w * sx / baseW) + ',' + (rect.h * sy / baseH) + ')';
+        }
+        toggle.style.display = 'none';
+        if (button) {
+          toggle.checked = false;
+          place(toggle, button);
+        }
+        for (var i = 0; i < count; i++) {
+          if (!controls[i]) {
+            var key = makeSwitch();
+            key.setAttribute('aria-hidden', 'true');
+            // Start typing on contact, leaving WebKit's native tap intact.
+            key.addEventListener('pointerdown', press, { passive: true });
+            controls.push(key);
+          }
+          place(controls[i], keys[i] || backspace);
+        }
+        for (var j = count; j < controls.length; j++) controls[j].style.display = 'none';
+      };
+    };
+  }
+
   // On the very first tap, browsers grant vibration access on release.
   var pendingVibration = null;
-  function vibrateShort(options) {
+  function requestBrowserVibration(options) {
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+      pendingVibration = options || {};
+      return;
+    }
+    vibrateBrowser(options);
+  }
+
+  function vibrateBrowser(options) {
     try {
       if (typeof navigator.vibrate === 'function' && navigator.vibrate(10) !== false) return;
     } catch (_) {}
@@ -78,7 +158,7 @@
   document.addEventListener('touchstart', clearPendingVibration, true);
   document.addEventListener('touchcancel', clearPendingVibration);
   document.addEventListener('touchend', function () {
-    if (pendingVibration && !document.hidden) vibrateShort(pendingVibration);
+    if (pendingVibration && !document.hidden) vibrateBrowser(pendingVibration);
     clearPendingVibration();
   });
 
@@ -122,11 +202,19 @@
       emitLifecycle('scene');
     },
     vibrateShort: function (options) {
-      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
-        pendingVibration = options || {};
-        return;
+      // The native switch handles the pulse for iPhone taps.
+      if (global.createKeyboardHaptics) return;
+      // A WeChat web page does not necessarily have the mini-program API.
+      var native = host || global.wx;
+      if (native && typeof native.vibrateShort === 'function') {
+        try {
+          var request = { fail: function () { requestBrowserVibration(options); } };
+          if (!host) request.type = 'light';
+          native.vibrateShort(request);
+          return;
+        } catch (_) {}
       }
-      vibrateShort(options);
+      requestBrowserVibration(options);
     },
     loadArchive: function () {
       return new Promise(function (resolve) {
