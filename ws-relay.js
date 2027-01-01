@@ -1,10 +1,18 @@
 /* Dedicated High-Concurrency WebSocket PK Relay Client
-   Connects to self-hosted Node.js RFC6455 relay behind Nginx TLS WSS. */
+   Primary: Hong Kong Aliyun ECS (low latency).
+   Permanent Free Backup: Cloudflare Workers + Durable Objects (pk-cf.yhj123.dpdns.org),
+   automatically engaged when primary is unreachable or expired. */
 
 export const DEFAULT_PK_WS_URL = 'wss://api.game.yhj123.dpdns.org/mangda-pk-ws';
+export const BACKUP_PK_WS_URL = 'wss://pk-cf.yhj123.dpdns.org/mangda-pk-ws';
 
 export function createWsRelay(opts) {
-  var url = (opts && opts.url) || DEFAULT_PK_WS_URL;
+  var urls = (opts && Array.isArray(opts.urls) && opts.urls.length)
+    ? opts.urls.slice()
+    : [
+        (opts && opts.url) || DEFAULT_PK_WS_URL,
+        (opts && opts.backupUrl) || BACKUP_PK_WS_URL
+      ];
   var ws = null;
   var closedByUser = false;
   var isConnected = false;
@@ -12,9 +20,23 @@ export function createWsRelay(opts) {
   var pingTimer = null;
   var reconnectTimer = null;
   var retryCount = 0;
+  var endpointIdx = 0;
+  var consecutiveFails = 0;
+
+  function routeKind() {
+    return endpointIdx === 0 ? 'primary' : 'backup';
+  }
+
+  function currentUrl() {
+    var base = urls[endpointIdx] || urls[0];
+    if (endpointIdx > 0 && activeRoom) {
+      return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'room=' + encodeURIComponent(activeRoom);
+    }
+    return base;
+  }
 
   function emitStatus(st) {
-    if (opts && typeof opts.onStatus === 'function') opts.onStatus(st);
+    if (opts && typeof opts.onStatus === 'function') opts.onStatus(st, routeKind());
   }
 
   function clearTimers() {
@@ -32,10 +54,26 @@ export function createWsRelay(opts) {
     }
   }
 
-  function scheduleReconnect() {
+  function scheduleReconnect(wasEverOpened) {
     if (closedByUser || reconnectTimer) return;
     retryCount += 1;
-    var delay = Math.min(3000, 500 + retryCount * 450);
+    var delay = Math.min(3000, 450 + retryCount * 400);
+
+    if (!wasEverOpened && urls.length > 1) {
+      consecutiveFails += 1;
+      if (endpointIdx === 0 && consecutiveFails >= 2) {
+        endpointIdx = 1;
+        consecutiveFails = 0;
+        delay = 180;
+      } else if (endpointIdx === 1 && consecutiveFails >= 3) {
+        endpointIdx = 0;
+        consecutiveFails = 0;
+        delay = 450;
+      }
+    } else if (wasEverOpened) {
+      consecutiveFails = 0;
+    }
+
     emitStatus('reconnecting');
     reconnectTimer = setTimeout(function () {
       reconnectTimer = null;
@@ -49,25 +87,29 @@ export function createWsRelay(opts) {
       try { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; ws.close(); } catch (_) {}
       ws = null;
     }
+    var openedThisAttempt = false;
     emitStatus(retryCount > 0 ? 'reconnecting' : 'connecting');
 
     try {
-      ws = new WebSocket(url);
+      ws = new WebSocket(currentUrl());
     } catch (_) {
-      scheduleReconnect();
+      scheduleReconnect(false);
       return;
     }
 
+    var timeoutMs = endpointIdx === 0 ? 3500 : 6500;
     var connectTimeout = setTimeout(function () {
       if (ws && ws.readyState !== 1) {
         try { ws.close(); } catch (_) {}
       }
-    }, 8000);
+    }, timeoutMs);
 
     ws.onopen = function () {
       clearTimeout(connectTimeout);
+      openedThisAttempt = true;
       isConnected = true;
       retryCount = 0;
+      consecutiveFails = 0;
       if (activeRoom) {
         rawSend({ op: 'join', room: activeRoom });
       }
@@ -97,14 +139,17 @@ export function createWsRelay(opts) {
       isConnected = false;
       clearTimers();
       if (!closedByUser) {
-        scheduleReconnect();
+        scheduleReconnect(openedThisAttempt);
       }
     };
   }
 
-  function connect() {
+  function connect(room) {
+    if (room) activeRoom = String(room).trim();
     closedByUser = false;
     retryCount = 0;
+    endpointIdx = 0;
+    consecutiveFails = 0;
     openSocket();
   }
 
@@ -143,6 +188,7 @@ export function createWsRelay(opts) {
     publish: publish,
     leave: leave,
     disconnect: disconnect,
-    get connected() { return isConnected; }
+    get connected() { return isConnected; },
+    get route() { return routeKind(); }
   };
 }

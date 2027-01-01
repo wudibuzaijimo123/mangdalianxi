@@ -1,4 +1,4 @@
-import { createWsRelay } from './ws-relay.js?v=13';
+import { createWsRelay } from './ws-relay.js?v=14';
 
 var msgSeq = 0;
 
@@ -256,15 +256,16 @@ export function createPkManager(callbacks) {
     state.noticeText = isHost ? '房间已创建！选好输入法后等待好友加入，双方都准备即开局' : '正在加入房间 ' + state.roomCode + '...';
 
     relay = createWsRelay({
-      onStatus: function (st) {
+      onStatus: function (st, route) {
         state.netStatus = st;
         state.railCount = st === 'connected' ? 1 : 0;
+        var routeLabel = route === 'backup' ? '永久备用加速服' : '专属高速服';
         if (st === 'connected') {
           state.noticeText = state.isHost
-            ? (state.oppJoined ? '对手已就位！双方选好输入法并点准备即开局' : '已连上专属高速服，等待对手加入房间 ' + state.roomCode)
-            : (state.oppJoined ? '已进入房间！双方选好输入法并点准备即开局' : '已连上专属高速服，等待房间 ' + state.roomCode + ' 对手加入...');
-        } else if (st === 'error') {
-          state.noticeText = '网络连接不稳定，正在自动重连...';
+            ? (state.oppJoined ? '对手已就位！双方选好输入法并点准备即开局' : '已连上' + routeLabel + '，等待对手加入房间 ' + state.roomCode)
+            : (state.oppJoined ? '已进入房间！双方选好输入法并点准备即开局' : '已连上' + routeLabel + '，等待房间 ' + state.roomCode + ' 对手加入...');
+        } else if (st === 'reconnecting' || st === 'error') {
+          state.noticeText = route === 'backup' ? '正在切换至永久备用加速服...' : '网络连接不稳定，正在自动重连...';
         }
         notify();
       },
@@ -275,7 +276,7 @@ export function createPkManager(callbacks) {
       },
       onMessage: handleIncoming
     });
-    relay.connect();
+    relay.connect(state.roomCode);
 
     heartbeatTimer = setInterval(function () {
       if (!state.active) return;

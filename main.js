@@ -10,7 +10,7 @@ import {
 } from './safe-layout.js?v=13';
 import { createCloudProgress } from './cloud-progress.js?v=13';
 import { createAudioBank } from './audio-bank.js?v=13';
-import { createPkManager } from './pk-manager.js?v=13';
+import { createPkManager } from './pk-manager.js?v=14';
 import { resetRound, startPkRoundClock, game } from './blind-keyboard.js?v=19';
 import { createScene as createFeedScene } from './scenes/feed.js?v=21';
 
