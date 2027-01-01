@@ -82,7 +82,7 @@ interest-card-cli review status --json           # 查看审核/发布状态
 
 - V1.0.0 首次提交被审核驳回，原因「平台暂不支持涉及 UGC 服务内容」，触发点为在线双人实时 PK（真人联机 + 房号 + 自建 WebSocket 中继）。
 - 本版（`mangda-interest-card-solo`）已删除：`src/lib/pk-realtime.ts`、`src/lib/play-canvas.ts`、落地页 PK 大厅与分享邀请、舞台 PK 入口/进度条/倒计时/结算对比、卡面与发布物料的 PK 文案。
-- 带双人 PK 的最后一版完整工程单独留存于本地 `mangda-interest-card-with-pk`（含 26/9 键优化与全部手感改进）；中继服务端归档在 `E://抖音游戏//.workbuddy//archive//mangda-pk-relay-server`。
+- 带双人 PK 的最后一版完整工程单独留存于本地 `mangda-interest-card-with-pk`（含 26/9 键优化与全部手感改进）；中继服务端归档在 `E:/抖音游戏/.workbuddy/archive/mangda-pk-relay-server`。
 
 ## 性能与平台限制说明
 
