@@ -495,12 +495,12 @@ export default function Index() {
           data-app-id={APP_ID}
           data-path={gamePath}
           data-env-version={envVersion}
-          ariaLabel="进入游戏，单机挑战与双人实时 PK"
+          ariaLabel="进入游戏，26键/9键盲打挑战"
         >
           <View className="game-entry-inner">
             <View className="game-entry-left">
               <Text className="game-entry-title">进入完整游戏</Text>
-              {!tiny ? <Text className="game-entry-sub">单机 15 词 · 双人实时 PK</Text> : null}
+              {!tiny ? <Text className="game-entry-sub">单机 15 词 · 26键 / 9键盲打</Text> : null}
             </View>
             <View className="game-entry-pill">
               <Text className="game-entry-pill-txt">{safe.ready && envVersion ? '进入 →' : '加载中…'}</Text>

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, ScrollView, Text, View } from '@tarojs/components';
 import Taro, { useDidHide, useDidShow, useLoad, useShareAppMessage, useUnload } from '@tarojs/taro';
 import { Button } from '@open-dy/vibecoding-sdk-taro/ui/button';
-import { Send } from '@open-dy/lucide-taro';
 import { useCustomNavLayout } from '@/hooks/use-custom-nav-layout';
 import manifest from '@/assets/manifest.json';
 import {
@@ -12,7 +11,6 @@ import {
   type SoundId,
   type ThemeId
 } from '@/lib/blind-data';
-import { PkClient, type PkModePref, type PkState } from '@/lib/pk-realtime';
 import { NativePlayStage, type NativeRoundRecord } from '@/components/NativePlayStage';
 
 const STORAGE_KEY = 'mangda_interest_card_records_v1';
@@ -66,12 +64,6 @@ const THEME_BG: Record<ThemeId, string> = {
 export default function Index() {
   const audioPoolRef = useRef<Record<string, AudioCtxLike>>({});
   const audioIdxRef = useRef<Record<string, number>>({});
-  const pkRef = useRef<PkClient | null>(null);
-  const pendingRef = useRef<{ open?: string; join?: string; mode?: KeyboardMode }>({});
-  const actionsRef = useRef<{ onPrepare: (seed: number, pack: number) => void; onStart: () => void }>({
-    onPrepare: () => {},
-    onStart: () => {}
-  });
 
   const [metrics] = useState(() => {
     let width = 375;
@@ -91,7 +83,7 @@ export default function Index() {
 
   const navLayout = useCustomNavLayout();
   /* Open directly into the zero-lag solo blind-typing keyboard (no extra Home detour) */
-  const [screen, setScreen] = useState<'play' | 'pk' | 'board'>('play');
+  const [screen, setScreen] = useState<'play' | 'board'>('play');
   const [themeId, setThemeId] = useState<ThemeId>('ivory');
   const [mode, setMode] = useState<KeyboardMode>('26');
   const [soundId, setSoundId] = useState<SoundId>('mahjong');
@@ -99,53 +91,12 @@ export default function Index() {
   const [vibrationLevel, setVibrationLevel] = useState(0);
   const [bgFailed, setBgFailed] = useState(false);
   const [appPaused, setAppPaused] = useState(false);
-  const [, setPkTick] = useState(0);
-
-  const [pkModePref, setPkModePref] = useState<PkModePref>('26');
-  const [pkInputDigits, setPkInputDigits] = useState('');
-
   const [records, setRecords] = useState<ScoreRecord[]>(() => loadStoredRecords());
   const [lbFilter, setLbFilter] = useState<'all' | '26' | '9'>('all');
   const [lbSort, setLbSort] = useState<'acc' | 'time'>('acc');
 
   const vibrateEnabled = vibrationLevel > 0;
   const isDark = themeId !== 'ivory';
-
-  const ping = useCallback(() => {
-    setPkTick((v) => v + 1);
-  }, []);
-
-  const applyPendingOpen = useCallback((pk: PkClient) => {
-    const pending = pendingRef.current;
-    if (!pending.open && !pending.join) return;
-    pendingRef.current = {};
-    if (pending.open === 'pk' || pending.join) {
-      setScreen('pk');
-      if (pending.mode) pk.setMyModePref(pending.mode);
-      pk.openEntry();
-      if (pending.join) pk.joinRoom(pending.join);
-    } else if (pending.open === 'board') {
-      setScreen('board');
-    } else if (pending.open === 'solo') {
-      setScreen('play');
-    }
-  }, []);
-
-  /* Create PK client + subscribe (flush any cold-start ?open=pk or ?pk=1234 share-invite params) */
-  useEffect(() => {
-    const pk = new PkClient({
-      onPrepareMatch: (seed, pack) => actionsRef.current.onPrepare(seed, pack),
-      onMatchStart: () => actionsRef.current.onStart()
-    });
-    pkRef.current = pk;
-    const unsub = pk.subscribe(() => ping());
-    applyPendingOpen(pk);
-    return () => {
-      unsub();
-      pk.destroy();
-      pkRef.current = null;
-    };
-  }, [ping, applyPendingOpen]);
 
   const destroyAudioPool = useCallback(() => {
     Object.values(audioPoolRef.current).forEach((ctx) => {
@@ -167,8 +118,6 @@ export default function Index() {
 
   useUnload(() => {
     destroyAudioPool();
-    const pk = pkRef.current;
-    if (pk && pk.state.active) pk.leavePk();
   });
 
   const playSfx = useCallback((key: string) => {
@@ -211,31 +160,12 @@ export default function Index() {
     if (params.theme === 'ivory' || params.theme === 'violet' || params.theme === 'glacier') {
       setThemeId(params.theme);
     }
-    if (params.pk && /^\d{4}$/.test(params.pk)) {
-      pendingRef.current = { open: 'pk', join: params.pk };
-      setScreen('pk');
-    } else if (params.open === 'pk' || params.open === 'board' || params.open === 'solo') {
-      pendingRef.current = { open: params.open, mode: params.mode === '9' || params.mode === '26' ? params.mode : undefined };
-      if (params.open === 'pk') setScreen('pk');
-      else if (params.open === 'board') setScreen('board');
-      else setScreen('play');
-    }
-    if (pkRef.current) applyPendingOpen(pkRef.current);
+    if (params.open === 'board') setScreen('board');
+    else if (params.open === 'solo') setScreen('play');
   });
-
-  const pkState: PkState | undefined = pkRef.current?.state;
 
   useShareAppMessage(({ from }) => {
     if (from !== 'button') return {};
-    const pk = pkRef.current;
-    const room = pk && pk.state.active ? pk.state.roomCode : '';
-    if (room) {
-      return {
-        title: `来和我实时盲打 PK！同题 15 词 · 房间号 ${room}`,
-        targetType: 2,
-        path: `/pages/index/index?pk=${room}`
-      };
-    }
     return {
       title: '无字母盲打键盘 · 26键 / 9键挑战',
       targetType: 2,
@@ -243,38 +173,11 @@ export default function Index() {
     };
   });
 
-  /* PK callbacks */
-  actionsRef.current.onPrepare = (_seed: number, pack: number) => {
-    const pk = pkRef.current;
-    if (pk) pk.resolveMyModeForMatch();
-    setPackIdx(pack);
-    setScreen('pk');
-    ping();
-  };
-  actionsRef.current.onStart = () => {
-    ping();
-  };
-
   const enterPlay = useCallback(() => {
     setScreen('play');
   }, []);
 
-  const enterPk = useCallback(() => {
-    setScreen('pk');
-    const pk = pkRef.current;
-    if (!pk) {
-      pendingRef.current = { open: 'pk', mode };
-      return;
-    }
-    pk.setMyModePref(mode);
-    pk.openEntry();
-  }, [mode]);
-
   const backToSolo = useCallback(() => {
-    pendingRef.current = {};
-    setPkInputDigits('');
-    const pk = pkRef.current;
-    if (pk && pk.state.active) pk.leavePk();
     setScreen('play');
   }, []);
 
@@ -298,29 +201,6 @@ export default function Index() {
     });
   }, []);
 
-  /* PK lobby actions */
-  const handlePkCreate = useCallback(() => {
-    pkRef.current?.createRoom(packIdx);
-  }, [packIdx]);
-
-  const handlePkJoinKey = useCallback((d: string) => {
-    if (d === '清空') setPkInputDigits('');
-    else if (d === '删') setPkInputDigits((prev) => prev.slice(0, -1));
-    else setPkInputDigits((prev) => (prev.length < 4 ? prev + d : prev));
-  }, []);
-
-  const handlePkJoin = useCallback((code?: string) => {
-    const target = code || pkInputDigits;
-    if (target.length !== 4) return;
-    setPkInputDigits('');
-    pkRef.current?.joinRoom(target);
-  }, [pkInputDigits]);
-
-  const handlePkMode = useCallback((pref: PkModePref) => {
-    setPkModePref(pref);
-    pkRef.current?.setMyModePref(pref);
-  }, []);
-
   const filteredRecords = useMemo(() => {
     const base = lbFilter === 'all' ? records : records.filter((r) => r.mode === lbFilter);
     return base.slice().sort((a, b) => {
@@ -333,9 +213,7 @@ export default function Index() {
     });
   }, [records, lbFilter, lbSort]);
 
-  const pkActive = screen === 'pk' && !!pkState?.active;
-  const pkInMatch = pkActive && (pkState?.phase === 'countdown' || pkState?.phase === 'playing' || pkState?.phase === 'finished');
-  const showPlayStage = screen === 'play' || (screen === 'pk' && pkInMatch);
+  const showPlayStage = screen === 'play';
 
   /* ---- render: leaderboard ---- */
   const renderBoard = () => (
@@ -429,163 +307,6 @@ export default function Index() {
     </View>
   );
 
-  /* ---- render: PK lobby ---- */
-  const renderPkLobby = () => {
-    const st = pkState;
-    const inRoom = !!st?.roomCode;
-    const netDot = st?.netStatus === 'connected' ? '#16a34a' : st?.netStatus === 'reconnecting' || st?.netStatus === 'connecting' ? '#d97706' : '#94a3b8';
-    const cardBg = isDark ? 'rgba(15,23,42,0.82)' : 'rgba(252,248,240,0.92)';
-    const cardBorder = isDark ? '1px solid rgba(255,255,255,0.15)' : '1px solid rgba(110,101,88,0.18)';
-    return (
-      <View className="flex flex-1 flex-col pb-2">
-        <View className="mb-2 flex flex-row items-center justify-between">
-          <View
-            className="rounded-full px-3 py-1"
-            style={{ backgroundColor: cardBg, border: cardBorder }}
-            onClick={backToSolo}
-          >
-            <Text className={isDark ? 'text-xs font-bold text-slate-200' : 'text-xs font-bold text-stone-700'}>‹ 返回单机</Text>
-          </View>
-          <Text className={isDark ? 'text-base font-black text-slate-50' : 'text-base font-black text-slate-900'}>⚔️ 双人实时 PK</Text>
-          <Text className={isDark ? 'text-xs font-bold text-slate-300' : 'text-xs font-bold text-stone-600'}>{inRoom ? `房间 ${st?.roomCode}` : ' '}</Text>
-        </View>
-
-        {!inRoom ? (
-          <View className="flex flex-1 flex-col gap-2.5">
-            <View className="rounded-2xl p-3.5" style={{ backgroundColor: isDark ? 'rgba(184,115,40,0.20)' : 'rgba(253,246,232,0.94)', border: '2px solid #C78322' }}>
-              <Text className={isDark ? 'block text-base font-black text-slate-50' : 'block text-base font-black text-slate-900'}>实时同题对战</Text>
-              <Text className={isDark ? 'mt-1 block text-xs leading-5 text-slate-300' : 'mt-1 block text-xs leading-5 text-stone-600'}>
-                创建房间生成 4 位房号，好友输入房号加入；双方都准备后同步倒计时，盲打完全相同的 15 词，按准确率 + 速度实时分胜负。
-              </Text>
-              <View className="mt-3 rounded-xl bg-slate-900 py-3 text-center" onClick={handlePkCreate}>
-                <Text className="text-sm font-black text-amber-50">创建房间 立即开战 →</Text>
-              </View>
-            </View>
-
-            <View className="rounded-2xl p-3.5" style={{ backgroundColor: cardBg, border: cardBorder }}>
-              <Text className={isDark ? 'mb-2 block text-center text-xs font-bold text-slate-300' : 'mb-2 block text-center text-xs font-bold text-stone-700'}>
-                或输入好友的 4 位房间号加入
-              </Text>
-              <View className="mb-3 flex flex-row justify-center gap-2.5">
-                {[0, 1, 2, 3].map((idx) => (
-                  <View
-                    key={idx}
-                    className="flex h-11 w-11 items-center justify-center rounded-xl"
-                    style={pkInputDigits[idx]
-                      ? { border: '2px solid #B87328', backgroundColor: '#FFFBEB' }
-                      : isDark
-                        ? { border: '1.5px solid rgba(255,255,255,0.24)', backgroundColor: 'rgba(15,23,42,0.80)' }
-                        : { border: '1.5px solid rgba(110,101,88,0.42)', backgroundColor: 'rgba(255,253,248,0.94)' }}
-                  >
-                    <Text className="text-xl font-black text-slate-900">{pkInputDigits[idx] || ''}</Text>
-                  </View>
-                ))}
-              </View>
-              <View className="grid grid-cols-3 gap-1.5">
-                {['1', '2', '3', '4', '5', '6', '7', '8', '9', '清空', '0', '删'].map((d) => (
-                  <View
-                    key={d}
-                    className={isDark ? 'rounded-xl border border-white/15 py-2 text-center' : 'rounded-xl border border-stone-400/50 py-2 text-center'}
-                    style={isDark ? { backgroundColor: 'rgba(51,65,85,0.85)' } : { backgroundImage: 'linear-gradient(to bottom, #FFFFFF, #EFEAE0)', boxShadow: '0 2px 0 rgba(155,140,118,0.5)' }}
-                    onClick={() => handlePkJoinKey(d)}
-                  >
-                    <Text className={isDark ? 'text-sm font-black text-slate-100' : 'text-sm font-black text-slate-800'}>{d}</Text>
-                  </View>
-                ))}
-              </View>
-              <View
-                className={pkInputDigits.length === 4 ? 'mt-3 rounded-xl bg-slate-900 py-2.5 text-center' : 'mt-3 rounded-xl py-2.5 text-center'}
-                style={pkInputDigits.length === 4 ? undefined : { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(120,105,85,0.14)' }}
-                onClick={() => handlePkJoin()}
-              >
-                <Text className={pkInputDigits.length === 4 ? 'text-sm font-bold text-amber-50' : isDark ? 'text-sm font-semibold text-slate-400' : 'text-sm font-semibold text-stone-500'}>
-                  {pkInputDigits.length === 4 ? `加入房间 ${pkInputDigits} →` : '请输入 4 位房间号'}
-                </Text>
-              </View>
-            </View>
-          </View>
-        ) : (
-          <View className="flex flex-1 flex-col gap-2.5">
-            <View className="rounded-2xl p-4" style={{ backgroundColor: cardBg, border: cardBorder }}>
-              <View className="flex flex-row items-center justify-between">
-                <Text className={isDark ? 'text-xs font-semibold text-slate-300' : 'text-xs font-semibold text-stone-600'}>房间号</Text>
-                <View className="flex flex-row items-center gap-1.5">
-                  <View className="h-2 w-2 rounded-full" style={{ backgroundColor: netDot }} />
-                  <Text className={isDark ? 'text-xs text-slate-300' : 'text-xs text-stone-600'}>
-                    {st?.netStatus === 'connected' ? '已连接' : st?.netStatus === 'reconnecting' ? '重连中' : '连接中'}
-                  </Text>
-                </View>
-              </View>
-              <Text className={isDark ? 'mt-1 block text-center text-5xl font-black tracking-widest text-slate-50' : 'mt-1 block text-center text-5xl font-black tracking-widest text-slate-900'} style={{ fontVariantNumeric: 'tabular-nums' }}>
-                {st?.roomCode}
-              </Text>
-              <View className="mt-2 flex flex-row justify-center gap-2">
-                <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: st?.oppJoined ? 'rgba(22,163,74,0.16)' : isDark ? 'rgba(255,255,255,0.08)' : 'rgba(120,105,85,0.12)' }}>
-                  <Text className={st?.oppJoined ? 'text-xs font-bold text-emerald-700' : isDark ? 'text-xs text-slate-400' : 'text-xs text-stone-500'}>
-                    {st?.oppJoined ? '对手已进入房间' : '等待对手加入…'}
-                  </Text>
-                </View>
-                <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(120,105,85,0.12)' }}>
-                  <Text className={isDark ? 'text-xs text-slate-300' : 'text-xs text-stone-600'}>
-                    {st?.oppModePref === '9' ? '对手选 9 键' : st?.oppModePref === 'random' ? '对手选随机' : '对手选 26 键'}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            <View className="rounded-2xl p-3.5" style={{ backgroundColor: cardBg, border: cardBorder }}>
-              <Text className={isDark ? 'mb-2 block text-xs font-bold text-slate-300' : 'mb-2 block text-xs font-bold text-stone-700'}>选择本局输入法（改选后需重新准备）</Text>
-              <View className="flex flex-row gap-2">
-                {([
-                  { id: '26', label: '26 键' },
-                  { id: '9', label: '9 键' },
-                  { id: 'random', label: '随机输入法' }
-                ] as const).map((opt) => {
-                  const selected = (st?.myModePref || pkModePref) === opt.id;
-                  return (
-                    <View
-                      key={opt.id}
-                      className={selected ? 'flex-1 rounded-xl bg-slate-900 py-2 text-center' : 'flex-1 rounded-xl py-2 text-center'}
-                      style={selected ? undefined : { border: cardBorder, backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(232,225,212,0.65)' }}
-                      onClick={() => handlePkMode(opt.id)}
-                    >
-                      <Text className={selected ? 'whitespace-nowrap text-xs font-bold text-amber-50' : isDark ? 'whitespace-nowrap text-xs font-semibold text-slate-200' : 'whitespace-nowrap text-xs font-semibold text-stone-700'}>
-                        {opt.label}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-
-              <View
-                className="mt-3 rounded-2xl py-3 text-center"
-                style={{ backgroundColor: st?.myReady ? '#16a34a' : '#B87328' }}
-                onClick={() => pkRef.current?.toggleReady()}
-              >
-                <Text className="text-sm font-black text-white">
-                  {st?.myReady ? '已准备 · 等对手就绪（点击可取消）' : '确认准备'}
-                </Text>
-              </View>
-              <Text className={isDark ? 'mt-2 block text-center text-xs leading-5 text-slate-300' : 'mt-2 block text-center text-xs leading-5 text-stone-600'}>
-                {st?.noticeText || '双方都点准备后自动 3-2-1 倒计时开局'}
-              </Text>
-            </View>
-
-            <View className="flex flex-row gap-2">
-              <Button openType="share" className="flex-1 rounded-xl bg-slate-900 py-2.5 text-amber-50">
-                <Send size={13} color="#FAF6EE" strokeWidth={2.2} />
-                <Text className="ml-1.5 text-xs font-bold text-amber-50">邀请好友加入房间</Text>
-              </Button>
-              <View className="flex-1 rounded-xl py-2.5 text-center" style={{ backgroundColor: cardBg, border: cardBorder }} onClick={backToSolo}>
-                <Text className={isDark ? 'text-xs font-bold text-slate-200' : 'text-xs font-bold text-stone-700'}>离开房间</Text>
-              </View>
-            </View>
-          </View>
-        )}
-      </View>
-    );
-  };
-
   const wideView = metrics.width >= 560;
   /* 宽屏预览时给完整游戏一个更大的居中窗口：按视口高度取宽，键盘仍由
      同一比例系数等比缩放（26键 11.53u / 9键 4.74u），不会变形。 */
@@ -594,7 +315,7 @@ export default function Index() {
   const frameLeft = wideView ? Math.round((metrics.width - frameWidth) / 2) : 0;
   const frameInnerH = wideView ? Math.ceil(metrics.height / frameZoom) : metrics.height;
 
-  const stageKey = pkInMatch ? `pk-${pkState?.matchId || 0}-${pkState?.seed || 0}` : 'solo';
+  const stageKey = 'solo';
 
   return (
     <View className="relative flex w-full flex-col overflow-x-hidden" style={{ backgroundColor: THEME_BG[themeId], minHeight: '100vh', paddingTop: `${navLayout.paddingTop}px` }}>
@@ -622,9 +343,6 @@ export default function Index() {
           packIdx={packIdx}
           soundId={soundId}
           vibrationLevel={vibrationLevel}
-          pk={pkRef.current}
-          pkState={pkState}
-          pkMatch={pkInMatch}
           paused={appPaused}
           onThemeChange={setThemeId}
           onModeChange={setMode}
@@ -633,8 +351,6 @@ export default function Index() {
           onVibrationChange={setVibrationLevel}
           onSfx={playSfx}
           onVibrate={vibrateAt}
-          onOpenPk={enterPk}
-          onExitPk={backToSolo}
           onOpenBoard={() => setScreen('board')}
           onFinish={handleRoundFinish}
         />
@@ -671,7 +387,6 @@ export default function Index() {
               >
                 <View className="relative z-10 flex w-full flex-1 flex-col px-4 pb-6">
                   {screen === 'board' ? renderBoard() : null}
-                  {screen === 'pk' ? renderPkLobby() : null}
                 </View>
               </View>
             </ScrollView>
@@ -680,7 +395,6 @@ export default function Index() {
       ) : (
         <View className="relative z-10 flex w-full flex-1 flex-col px-4 pb-4">
           {screen === 'board' ? renderBoard() : null}
-          {screen === 'pk' ? renderPkLobby() : null}
         </View>
       )}
     </View>

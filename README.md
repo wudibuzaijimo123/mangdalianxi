@@ -11,7 +11,7 @@
 | 形态 | 说明 |
 | --- | --- |
 | **卡面（opencard，沉浸式作品卡）** | 刷到就能直接玩：无字母等比立体键帽、26 键 / 9 键切换、命中/偏一键/偏远反馈、主题与音效；底部金色按钮「进入完整游戏」拉起落地页。 |
-| **落地页（src，完整游戏）** | 单机 15 词挑战、5 大词库、3 套主题、3 种机械轴音效、个人成绩榜，以及**双人实时 PK**（4 位房号，同题 15 词实时比分）。 |
+| **落地页（src，完整游戏）** | 单机 15 词挑战、5 大词库、3 套主题、3 种机械轴音效、个人成绩榜。 |
 
 ## 特性
 
@@ -28,7 +28,7 @@
   - **键缝吸附**：按在键缝/键缘按坐标吸附最近键，消除死区；
   - **滑动纠错**：按下 150ms 内滑到相邻键自动撤销改判（命中不可撤销、双指并发不干预、滑到退格只撤销不额外退格）；
   - `click` 兜底（200ms 防重守卫）：`touchstart` 极端情况被吞时仍可救回。
-- **双人实时 PK**：创建房间得 4 位房号，好友输房号加入；双方选输入法并准备 → 同步倒计时 → 同一批 15 词实时进度条 → 结算双方各显示「手速 x 键/秒」。
+- **纯单机**：本版本已移除双人实时 PK 与全部联网通信（平台审核判定在线真人互动属 UGC，兴趣卡暂不支持），只保留单机 15 词挑战与本机成绩记录。
 - **音效与震动**：麻将音 / 青轴脆响 / 茶轴轻敲三套机械轴预制音效（MP3，`Taro.createInnerAudioContext` 音频池复用，另有退格 / 整词完成 / 通关提示音）；震动默认关闭，可在游戏内用滑块调节强度。
 
 ## 目录结构
@@ -41,10 +41,9 @@
 │   └── src/hooks/useImmersiveSafeArea.ts
 ├── src/                       # 落地页（完整游戏）
 │   ├── components/NativePlayStage.tsx  # 核心舞台：等比键盘 / 判定 / 键缝吸附 / 滑动纠错
-│   ├── pages/index/index.tsx           # 单机 · 双人 PK · 成绩榜
+│   ├── pages/index/index.tsx           # 单机舞台 · 成绩榜
 │   └── lib/
-│       ├── blind-data.ts      # 词库、主题、音效、判定与计分规则
-│       └── pk-realtime.ts     # 双人 PK 实时通信（WebSocket 主备双线路）
+│       └── blind-data.ts      # 词库、主题、音效、判定与计分规则
 ├── feed/                      # 兴趣卡 feed 配置
 ├── server/ closed-domain-server/  # 平台模板自带 NestJS 服务（成绩榜本地存储，不依赖后端）
 ├── DESIGN.md                  # 设计稿（视觉、布局、素材、验收交接）
@@ -79,12 +78,11 @@ interest-card-cli publish submit --json          # 提交发布
 interest-card-cli review status --json           # 查看审核/发布状态
 ```
 
-## 双人 PK 协议
+## 版本说明：双人 PK 已移除
 
-- 客户端：`src/lib/pk-realtime.ts`（`PkClient`）
-- 线路：主 `wss://api.game.yhj123.dpdns.org/mangda-pk-ws`，备用 `wss://pk-cf.yhj123.dpdns.org/mangda-pk-ws`（阿里云 + Cloudflare 双活，已加入平台 socket 白名单）
-- 消息（同房间广播）：`join` / `ready` / `countdown` / `progress` / `finish`（含 `accuracy`、`durationSec`、`kps`）/ `leave`
-- 房间号 4 位，双方收到同一组 15 词（由房主抽取并广播），实时对比进度与最终「手速」。
+- V1.0.0 首次提交被审核驳回，原因「平台暂不支持涉及 UGC 服务内容」，触发点为在线双人实时 PK（真人联机 + 房号 + 自建 WebSocket 中继）。
+- 本版（`mangda-interest-card-solo`）已删除：`src/lib/pk-realtime.ts`、`src/lib/play-canvas.ts`、落地页 PK 大厅与分享邀请、舞台 PK 入口/进度条/倒计时/结算对比、卡面与发布物料的 PK 文案。
+- 带双人 PK 的最后一版完整工程单独留存于本地 `mangda-interest-card-with-pk`（含 26/9 键优化与全部手感改进）；中继服务端归档在 `E://抖音游戏//.workbuddy//archive//mangda-pk-relay-server`。
 
 ## 性能与平台限制说明
 
@@ -99,7 +97,8 @@ interest-card-cli review status --json           # 查看审核/发布状态
   - 卡面预览响应：移除 350ms 防重节流，恢复逐次点击即时结算，新增键缝点击吸附；
   - 键盘布局：按参考图收窄留白、等比放大（26 键 11.53u / 9 键 4.74u 比例未改）；
   - 游戏内手感：`touchstart` 即时 + `hoverClass` 原生按压态 + `memo` + 键缝吸附 + 滑动纠错 + `click` 兜底；
-  - 计分飘字、PK 结算双方显示「手速 x 键/秒」、默认关闭震动、修复桌面端退出 PK 无响应。
+  - 计分飘字、默认关闭震动；
+  - 按审核要求移除双人实时 PK（UGC 限制），发布单机版。
 
 ## 备注
 

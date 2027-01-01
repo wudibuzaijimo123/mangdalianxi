@@ -21,8 +21,6 @@ import {
   type TypedKey,
   type WordItem
 } from '@/lib/blind-data';
-import type { PkClient, PkState } from '@/lib/pk-realtime';
-
 export interface NativeRoundRecord {
   mode: KeyboardMode;
   accuracy: number;
@@ -45,9 +43,6 @@ export interface NativePlayStageProps {
   packIdx: number;
   soundId: SoundId;
   vibrationLevel: number;
-  pk: PkClient | null;
-  pkState?: PkState;
-  pkMatch: boolean;
   paused?: boolean;
   onThemeChange: (id: ThemeId) => void;
   onModeChange: (m: KeyboardMode) => void;
@@ -56,8 +51,6 @@ export interface NativePlayStageProps {
   onVibrationChange: (level: number) => void;
   onSfx: (key: string) => void;
   onVibrate: (level: number) => void;
-  onOpenPk: () => void;
-  onExitPk: () => void;
   onOpenBoard: () => void;
   onFinish: (rec: NativeRoundRecord) => void;
 }
@@ -355,9 +348,6 @@ export function NativePlayStage(props: NativePlayStageProps) {
     packIdx,
     soundId,
     vibrationLevel,
-    pk,
-    pkState,
-    pkMatch,
     paused = false,
     onThemeChange,
     onModeChange,
@@ -366,8 +356,6 @@ export function NativePlayStage(props: NativePlayStageProps) {
     onVibrationChange,
     onSfx,
     onVibrate,
-    onOpenPk,
-    onExitPk,
     onOpenBoard,
     onFinish
   } = props;
@@ -376,15 +364,13 @@ export function NativePlayStage(props: NativePlayStageProps) {
   const compact = height < 720;
 
   /* Round state (in refs + minimal React state for instant zero-lag native key taps) */
-  const [deck, setDeck] = useState<WordItem[]>(() =>
-    shuffleWords(pkMatch && pkState ? pkState.packIndex : packIdx, pkMatch && pkState?.seed ? pkState.seed : undefined)
-  );
+  const [deck, setDeck] = useState<WordItem[]>(() => shuffleWords(packIdx));
   const [wordIdx, setWordIdx] = useState(0);
   const [typed, setTyped] = useState<TypedKey[]>([]);
   const [wordsDone, setWordsDone] = useState(0);
   const [totalKeys, setTotalKeys] = useState(0);
   const [perfectKeys, setPerfectKeys] = useState(0);
-  const [startMs, setStartMs] = useState(() => (pkMatch && pkState?.phase === 'playing' ? Date.now() : 0));
+  const [startMs, setStartMs] = useState(0);
   const [complete, setComplete] = useState(false);
   const [endStats, setEndStats] = useState<{ sec: number; acc: number; kps: number; score: number; grade: string }>({
     sec: 0,
@@ -393,7 +379,7 @@ export function NativePlayStage(props: NativePlayStageProps) {
     score: 0,
     grade: 'S'
   });
-  const [feedback, setFeedback] = useState(() => (pkMatch ? '准备倒计时后立即盲打 15 词' : '直接盲按下方空白键盘开打'));
+  const [feedback, setFeedback] = useState('直接盲按下方空白键盘开打');
   const [feedbackKind, setFeedbackKind] = useState<'idle' | HitKind>('idle');
   /* Multi-key flash map: rapid taps in the same frame all keep their highlight. */
   const [flashMap, setFlashMap] = useState<Record<string, FlashEntry>>({});
@@ -403,7 +389,6 @@ export function NativePlayStage(props: NativePlayStageProps) {
   const popupSeqRef = useRef(0);
   const comboRef = useRef(0);
   const lastTouchAtRef = useRef(0);
-  const prevMatchKeyRef = useRef('');
   /* 原生键盘级容错：托盘矩形缓存 + 当前触摸的命中记录 + 最近飘字 id。 */
   const kbTrayRectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
   const activeTouchRef = useRef<{
@@ -430,9 +415,7 @@ export function NativePlayStage(props: NativePlayStageProps) {
     mode,
     soundId,
     vibrationLevel,
-    packIdx,
-    pkMatch,
-    pkPhase: pkState?.phase || 'idle'
+    packIdx
   });
   stateRef.current = {
     deck,
@@ -446,9 +429,7 @@ export function NativePlayStage(props: NativePlayStageProps) {
     mode,
     soundId,
     vibrationLevel,
-    packIdx,
-    pkMatch,
-    pkPhase: pkState?.phase || 'idle'
+    packIdx
   };
 
   const clearTimers = useCallback(() => {
@@ -460,10 +441,10 @@ export function NativePlayStage(props: NativePlayStageProps) {
 
   useEffect(() => () => clearTimers(), [clearTimers]);
 
-  const resetRound = useCallback((nextPackIdx?: number, seed?: number) => {
+  const resetRound = useCallback((nextPackIdx?: number) => {
     clearTimers();
     const targetPack = typeof nextPackIdx === 'number' ? nextPackIdx : stateRef.current.packIdx;
-    const nextDeck = shuffleWords(targetPack, seed);
+    const nextDeck = shuffleWords(targetPack);
     stateRef.current.deck = nextDeck;
     stateRef.current.wordIdx = 0;
     stateRef.current.typed = [];
@@ -486,39 +467,8 @@ export function NativePlayStage(props: NativePlayStageProps) {
     lastPopupIdRef.current = 0;
     activeTouchRef.current = null;
     setFeedbackKind('idle');
-    setFeedback(seed ? 'PK 同题 15 词已就绪 · 倒计时结束即开打' : '直接盲按下方空白键盘开打');
+    setFeedback('直接盲按下方空白键盘开打');
   }, [clearTimers]);
-
-  /* Sync PK match seed & start transition */
-  const pkSeed = pkState?.seed || 0;
-  const pkMatchId = pkState?.matchId || 0;
-  const pkPackIndex = pkState?.packIndex ?? packIdx;
-  const pkPhase = pkState?.phase || 'idle';
-
-  useEffect(() => {
-    if (!pkMatch) {
-      prevMatchKeyRef.current = '';
-      return;
-    }
-    const key = `${pkMatchId}:${pkSeed}:${pkPackIndex}`;
-    if (pkSeed > 0 && prevMatchKeyRef.current !== key) {
-      prevMatchKeyRef.current = key;
-      resetRound(pkPackIndex, pkSeed);
-      if (pkState?.me?.mode === '9' || pkState?.me?.mode === '26') {
-        onModeChange(pkState.me.mode);
-      }
-    }
-  }, [pkMatch, pkMatchId, pkSeed, pkPackIndex, pkState?.me?.mode, onModeChange, resetRound]);
-
-  useEffect(() => {
-    if (pkMatch && pkPhase === 'playing' && stateRef.current.startMs === 0 && !stateRef.current.complete) {
-      const now = Date.now();
-      stateRef.current.startMs = now;
-      setStartMs(now);
-      setFeedback('开打！别让对手追上');
-      setFeedbackKind('idle');
-    }
-  }, [pkMatch, pkPhase]);
 
   const showKeyFlash = useCallback((id: string, kind: HitKind | 'bs', targetId?: string, ms = 320) => {
     const until = Date.now() + ms;
@@ -558,7 +508,6 @@ export function NativePlayStage(props: NativePlayStageProps) {
   const pressBackspace = useCallback(() => {
     const s = stateRef.current;
     if (s.complete || wordTimerRef.current) return;
-    if (s.pkMatch && s.pkPhase !== 'playing') return;
     if (s.typed.length === 0) return;
     lastPopupIdRef.current = 0;
     const nextTyped = s.typed.slice(0, -1);
@@ -573,7 +522,6 @@ export function NativePlayStage(props: NativePlayStageProps) {
   const pressKey = useCallback((keyId: string) => {
     const s = stateRef.current;
     if (s.complete) return;
-    if (s.pkMatch && s.pkPhase !== 'playing') return;
     // The completed word can linger briefly, but the next key belongs to the next word.
     if (wordTimerRef.current) {
       clearTimeout(wordTimerRef.current);
@@ -677,17 +625,6 @@ export function NativePlayStage(props: NativePlayStageProps) {
         setFeedback('本轮 15 词全部完成！');
         setFeedbackKind('perfect');
         onSfx('roundClear');
-        if (s.pkMatch && pk && pk.state.active) {
-          pk.finishMyRound({
-            wordsDone: ROUND_SIZE,
-            accuracy: liveAcc,
-            durationSec: finalSec,
-            kps: liveKps,
-            pkScore: liveScore,
-            mode: s.mode,
-            finished: true
-          });
-        }
         onFinish({
           mode: s.mode,
           accuracy: liveAcc,
@@ -695,21 +632,9 @@ export function NativePlayStage(props: NativePlayStageProps) {
           kps: liveKps,
           score: liveScore,
           grade: finalGrade,
-          packLabel: s.pkMatch ? '双人实时PK' : (WORD_PACKS[s.packIdx]?.label || '随机混抽')
+          packLabel: WORD_PACKS[s.packIdx]?.label || '随机混抽'
         });
         return;
-      }
-
-      if (s.pkMatch && pk && pk.state.active && s.pkPhase === 'playing') {
-        pk.updateMyProgress({
-          wordsDone: nextDone,
-          accuracy: liveAcc,
-          durationSec: liveSec,
-          kps: liveKps,
-          pkScore: liveScore,
-          mode: s.mode,
-          finished: false
-        });
       }
 
       wordTimerRef.current = setTimeout(() => {
@@ -724,22 +649,12 @@ export function NativePlayStage(props: NativePlayStageProps) {
         setFeedbackKind('idle');
         setFeedback(`第 ${nextDone + 1} / ${ROUND_SIZE} 词 · 保持节奏`);
       }, 210);
-    } else if (s.pkMatch && pk && pk.state.active && s.pkPhase === 'playing' && nextTotal % 3 === 0) {
-      pk.updateMyProgress({
-        wordsDone: s.wordsDone,
-        accuracy: liveAcc,
-        durationSec: liveSec,
-        kps: liveKps,
-        pkScore: liveScore,
-        mode: s.mode,
-        finished: false
-      });
     }
-  }, [onFinish, onSfx, pk, showKeyFlash, triggerSoundAndVib, p.isDark]);
+  }, [onFinish, onSfx, showKeyFlash, triggerSoundAndVib, p.isDark]);
 
   const skipWord = useCallback(() => {
     const s = stateRef.current;
-    if (s.pkMatch || s.complete) return;
+    if (s.complete) return;
     if (wordTimerRef.current) {
       clearTimeout(wordTimerRef.current);
       wordTimerRef.current = null;
@@ -756,14 +671,12 @@ export function NativePlayStage(props: NativePlayStageProps) {
   }, []);
 
   const handleModeSwap = useCallback(() => {
-    if (stateRef.current.pkMatch) return;
     const next: KeyboardMode = stateRef.current.mode === '26' ? '9' : '26';
     onModeChange(next);
     resetRound();
   }, [onModeChange, resetRound]);
 
   const handlePackSelect = useCallback((idx: number) => {
-    if (stateRef.current.pkMatch) return;
     onPackChange(idx);
     resetRound(idx);
   }, [onPackChange, resetRound]);
@@ -863,7 +776,7 @@ export function NativePlayStage(props: NativePlayStageProps) {
   }, [pressBackspace, pressKey, resetDesktopBuffer]);
 
   const handleDesktopConfirm = useCallback(() => {
-    if (stateRef.current.complete && !stateRef.current.pkMatch) {
+    if (stateRef.current.complete) {
       resetRound();
     }
   }, [resetRound]);
@@ -876,7 +789,7 @@ export function NativePlayStage(props: NativePlayStageProps) {
   const actionHeight = tiny ? 32 : short ? 36 : 44;
   const themeHeight = tiny ? 28 : short ? 32 : 38;
   const panelPad = tiny ? 5 : short ? 8 : 12;
-  const showLegend = !short || pkMatch;
+  const showLegend = !short && !tiny;
   const padX = 3;
   const cardInnerPad = 3;
   const kbOuterW = width - padX * 2 - cardInnerPad * 2;
@@ -886,7 +799,7 @@ export function NativePlayStage(props: NativePlayStageProps) {
   const trayMargin = 8 - cardInnerPad - 1;
   const kbPadX = 2;
   const kbContentW = kbOuterW - 2 * (1 + trayMargin + 1 + kbPadX);
-  const topControlsH = pkMatch ? 106 : 32 + 2 * (short ? 26 : 28) + (short ? 44 : 52) + 4 * gap;
+  const topControlsH = 32 + 2 * (short ? 26 : 28) + 2 * gap;
   const bottomSpace = tiny ? 8 : short ? 10 : 16;
   const promptH = tiny ? 101 : short ? 124 : 154;
   const panelChromeH = 2 * panelPad + 2 + (tiny ? 27 : 30);
@@ -994,7 +907,7 @@ export function NativePlayStage(props: NativePlayStageProps) {
     query.select('#kb-tray-native').boundingClientRect((rect: any) => {
       if (rect && rect.width > 0) kbTrayRectRef.current = rect;
     }).exec();
-  }, [kbContentW, kb26, kb9, mode, short, tiny, pkMatch]);
+  }, [kbContentW, kb26, kb9, mode, short, tiny]);
 
   /* 触摸坐标 → 键位：按布局公式纯数学映射，容许落在键缝/键缘的触摸吸附到最近键。 */
   const mapTrayPoint = (clientX: number, clientY: number): string | null => {
@@ -1176,10 +1089,6 @@ export function NativePlayStage(props: NativePlayStageProps) {
   const dockLeft = dockOnRight ? rightEdge + 18 : 12;
   const dockTop = dockOnRight ? 120 : Math.max(80, height - 156);
 
-  const meStats = pkState?.me;
-  const oppStats = pkState?.opp;
-  const canRematch = pkPhase === 'finished' && meStats?.finished && oppStats?.finished;
-
   return (
     <View style={{ position: 'fixed', left: '0px', top: '0px', width: '100%', height: '100%', zIndex: 20, pointerEvents: 'none' }}>
       <View
@@ -1202,111 +1111,59 @@ export function NativePlayStage(props: NativePlayStageProps) {
       >
         {/* Top bar */}
         <View style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: `${gap}px` }}>
-          {pkMatch ? (
-            <>
-              <View
-                onClick={onExitPk}
-                style={{
-                  paddingLeft: '11px',
-                  paddingRight: '11px',
-                  height: '30px',
-                  borderRadius: '15px',
-                  backgroundColor: p.panel,
-                  border: `1px solid ${p.border}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                <Text style={{ fontSize: '12px', fontWeight: '700', color: p.text }}>退出 PK</Text>
-              </View>
-              <View
-                style={{
-                  paddingLeft: '12px',
-                  paddingRight: '12px',
-                  height: '30px',
-                  borderRadius: '15px',
-                  backgroundColor: p.panel,
-                  border: `1px solid ${p.border}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                <Text style={{ fontSize: '14px', fontWeight: '900', color: p.text }}>{`PK 房 ${pkState?.roomCode || ''}`}</Text>
-              </View>
-              <View
-                style={{
-                  paddingLeft: '10px',
-                  paddingRight: '10px',
-                  height: '28px',
-                  borderRadius: '14px',
-                  backgroundColor: '#B87328',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                <Text style={{ fontSize: '11px', fontWeight: '800', color: '#FFFBEB' }}>{`${mode} 键对战`}</Text>
-              </View>
-            </>
-          ) : (
-            <>
-              <View
-                style={{
-                  paddingLeft: '12px',
-                  paddingRight: '12px',
-                  height: '32px',
-                  borderRadius: '16px',
-                  backgroundColor: p.panel,
-                  border: `1px solid ${p.border}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                <Text style={{ fontSize: '15px', fontWeight: '900', color: p.text }}>无字盲打</Text>
-              </View>
-              <View style={{ display: 'flex', flexDirection: 'row', alignItems: 'center' }}>
-                <View
-                  onClick={onOpenBoard}
-                  style={{
-                    paddingLeft: '11px',
-                    paddingRight: '11px',
-                    height: '32px',
-                    borderRadius: '16px',
-                    backgroundColor: p.isDark ? 'rgba(255,255,255,0.16)' : '#1e293b',
-                    marginRight: '6px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <Text style={{ fontSize: '12px', fontWeight: '700', color: '#FEF3C7' }}>排行榜</Text>
-                </View>
-                <View
-                  onClick={handleModeSwap}
-                  style={{
-                    paddingLeft: '11px',
-                    paddingRight: '11px',
-                    height: '32px',
-                    borderRadius: '16px',
-                    backgroundColor: p.isDark ? 'rgba(255,255,255,0.16)' : '#1e293b',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <Text style={{ fontSize: '12px', fontWeight: '700', color: '#FEF3C7' }}>
-                    {mode === '26' ? '26键⇄9键' : '9键⇄26键'}
-                  </Text>
-                </View>
-              </View>
-            </>
-          )}
+          <View
+            style={{
+              paddingLeft: '12px',
+              paddingRight: '12px',
+              height: '32px',
+              borderRadius: '16px',
+              backgroundColor: p.panel,
+              border: `1px solid ${p.border}`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            <Text style={{ fontSize: '15px', fontWeight: '900', color: p.text }}>无字盲打</Text>
+          </View>
+          <View style={{ display: 'flex', flexDirection: 'row', alignItems: 'center' }}>
+            <View
+              onClick={onOpenBoard}
+              style={{
+                paddingLeft: '11px',
+                paddingRight: '11px',
+                height: '32px',
+                borderRadius: '16px',
+                backgroundColor: p.isDark ? 'rgba(255,255,255,0.16)' : '#1e293b',
+                marginRight: '6px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <Text style={{ fontSize: '12px', fontWeight: '700', color: '#FEF3C7' }}>排行榜</Text>
+            </View>
+            <View
+              onClick={handleModeSwap}
+              style={{
+                paddingLeft: '11px',
+                paddingRight: '11px',
+                height: '32px',
+                borderRadius: '16px',
+                backgroundColor: p.isDark ? 'rgba(255,255,255,0.16)' : '#1e293b',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <Text style={{ fontSize: '12px', fontWeight: '700', color: '#FEF3C7' }}>
+                {mode === '26' ? '26键⇄9键' : '9键⇄26键'}
+              </Text>
+            </View>
+          </View>
         </View>
 
-        {!pkMatch ? (
+        {(
           <>
             {/* Word packs row */}
             <View style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', marginBottom: `${gap}px` }}>
@@ -1382,83 +1239,9 @@ export function NativePlayStage(props: NativePlayStageProps) {
               </View>
             </View>
 
-            <View
-              onClick={onOpenPk}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexShrink: 0,
-                padding: '0 12px',
-                height: `${short ? 44 : 52}px`,
-                borderRadius: '15px',
-                marginBottom: `${gap}px`,
-                backgroundColor: '#FFC457',
-                backgroundImage: 'linear-gradient(105deg, #FFDB81, #FFB63F)',
-                borderBottom: '3px solid #CA8121',
-                boxSizing: 'border-box',
-                whiteSpace: 'nowrap'
-              }}
-            >
-              <View style={{ display: 'flex', flexDirection: 'column' }}>
-                <Text style={{ fontSize: '17px', lineHeight: '21px', fontWeight: '900', color: '#241A0C' }}>双人实时 PK</Text>
-                <Text style={{ fontSize: '11px', lineHeight: '14px', fontWeight: '600', color: '#60400F' }}>同打 15 词 · 比准度和手速</Text>
-              </View>
-              <View style={{ padding: '0 14px', height: `${short ? 30 : 34}px`, borderRadius: '18px', backgroundColor: '#1E293B', display: 'flex', alignItems: 'center' }}>
-                <Text style={{ fontSize: '13px', fontWeight: '800', color: '#FFFAE9' }}>立即开战 →</Text>
-              </View>
-            </View>
           </>
-        ) : (
-          /* PK Live VS Progress Bar */
-          <View
-            style={{
-              padding: '8px 10px',
-              borderRadius: '14px',
-              marginBottom: '8px',
-              backgroundColor: p.panel,
-              border: themeId === 'ivory' ? '1.5px solid #C78322' : `1px solid ${p.border}`
-            }}
-          >
-            <View style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-              <Text style={{ fontSize: '12px', fontWeight: '800', color: p.accentDeep }}>
-                {`我方 ${meStats?.wordsDone ?? wordsDone}/${ROUND_SIZE} · ${meStats?.accuracy ?? acc}%`}
-              </Text>
-              <Text style={{ fontSize: '12px', fontWeight: '900', color: p.accent }}>VS</Text>
-              <Text style={{ fontSize: '12px', fontWeight: '800', color: p.blue }}>
-                {`对手 ${oppStats?.wordsDone ?? 0}/${ROUND_SIZE} · ${oppStats?.accuracy ?? 100}%`}
-              </Text>
-            </View>
-            <View style={{ display: 'flex', flexDirection: 'row', marginBottom: '4px' }}>
-              {Array.from({ length: ROUND_SIZE }).map((_, i) => (
-                <View
-                  key={`m${i}`}
-                  style={{
-                    flex: '1 1 0',
-                    height: '5px',
-                    borderRadius: '2.5px',
-                    marginRight: i < ROUND_SIZE - 1 ? '2px' : '0px',
-                    backgroundColor: i < (meStats?.wordsDone ?? wordsDone) ? (p.isDark ? p.accent : '#B87328') : p.track
-                  }}
-                />
-              ))}
-            </View>
-            <View style={{ display: 'flex', flexDirection: 'row' }}>
-              {Array.from({ length: ROUND_SIZE }).map((_, i) => (
-                <View
-                  key={`o${i}`}
-                  style={{
-                    flex: '1 1 0',
-                    height: '5px',
-                    borderRadius: '2.5px',
-                    marginRight: i < ROUND_SIZE - 1 ? '2px' : '0px',
-                    backgroundColor: i < (oppStats?.wordsDone ?? 0) ? (p.isDark ? p.blue : '#2563eb') : p.track
-                  }}
-                />
-              ))}
-            </View>
-          </View>
-        )}
+        )
+        }
 
         {/* Main Frosted Studio Card anchored cleanly to the bottom safe margin */}
         <View
@@ -1505,105 +1288,6 @@ export function NativePlayStage(props: NativePlayStageProps) {
           {complete ? (
             /* Round Complete Result View */
             <View style={{ flex: '1 1 0', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', paddingTop: '12px', paddingBottom: '12px' }}>
-              {pkMatch && pkState ? (
-                <View style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <Text
-                    style={{
-                      fontSize: '22px',
-                      fontWeight: '900',
-                      color: oppStats?.finished && (meStats?.pkScore || endStats.score) >= (oppStats?.pkScore || 0) ? p.good : p.accentDeep,
-                      marginBottom: '14px'
-                    }}
-                  >
-                    {!oppStats?.finished
-                      ? '已完成 · 等待对手完赛…'
-                      : (meStats?.pkScore || endStats.score) > (oppStats?.pkScore || 0)
-                        ? '你赢了！'
-                        : (meStats?.pkScore || endStats.score) < (oppStats?.pkScore || 0)
-                          ? '惜败对手'
-                          : '势均力敌平局'}
-                  </Text>
-                  <View style={{ width: '100%', display: 'flex', flexDirection: 'row', marginBottom: '18px' }}>
-                    <View
-                      style={{
-                        flex: '1 1 0',
-                        padding: '12px',
-                        borderRadius: '14px',
-                        marginRight: '8px',
-                        backgroundColor: p.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.92)',
-                        border: themeId === 'ivory' ? '1.5px solid #C78322' : `1px solid ${p.border}`
-                      }}
-                    >
-                      <Text style={{ display: 'block', fontSize: '11px', fontWeight: '800', color: p.accentDeep }}>
-                        {`我方 (${mode}键)`}
-                      </Text>
-                      <Text style={{ display: 'block', fontSize: '24px', fontWeight: '900', color: p.text, marginTop: '4px' }}>
-                        {`${meStats?.pkScore || endStats.score}分`}
-                      </Text>
-                      <Text style={{ display: 'block', fontSize: '10px', fontWeight: '600', color: p.sub, marginTop: '4px' }}>
-                        {`${endStats.acc}% · ${endStats.sec.toFixed(1)}s`}
-                      </Text>
-                      <Text style={{ display: 'block', fontSize: '12px', fontWeight: '800', color: p.accentDeep, marginTop: '3px' }}>
-                        {`手速 ${endStats.kps} 键/秒`}
-                      </Text>
-                    </View>
-                    <View
-                      style={{
-                        flex: '1 1 0',
-                        padding: '12px',
-                        borderRadius: '14px',
-                        backgroundColor: p.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.92)',
-                        border: `1px solid ${p.border}`
-                      }}
-                    >
-                      <Text style={{ display: 'block', fontSize: '11px', fontWeight: '800', color: p.blue }}>
-                        {`对手 (${oppStats?.mode || '26'}键)`}
-                      </Text>
-                      <Text style={{ display: 'block', fontSize: '24px', fontWeight: '900', color: p.text, marginTop: '4px' }}>
-                        {oppStats?.finished ? `${oppStats.pkScore}分` : '—'}
-                      </Text>
-                      <Text style={{ display: 'block', fontSize: '10px', fontWeight: '600', color: p.sub, marginTop: '4px' }}>
-                        {oppStats?.finished ? `${oppStats.accuracy}% · ${oppStats.durationSec.toFixed(1)}s` : `进行中 ${oppStats?.wordsDone || 0}/${ROUND_SIZE}`}
-                      </Text>
-                      <Text style={{ display: 'block', fontSize: '12px', fontWeight: '800', color: p.blue, marginTop: '3px' }}>
-                        {oppStats?.finished ? `手速 ${oppStats.kps} 键/秒` : '对手完赛后显示手速'}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={{ width: '100%', display: 'flex', flexDirection: 'row' }}>
-                    <View
-                      onClick={canRematch ? () => pk?.requestRematch() : undefined}
-                      style={{
-                        flex: '1 1 0',
-                        height: '44px',
-                        borderRadius: '14px',
-                        marginRight: '8px',
-                        backgroundColor: canRematch ? p.btnBg : p.soft,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
-                    >
-                      <Text style={{ fontSize: '14px', fontWeight: '800', color: canRematch ? p.btnText : p.sub }}>{canRematch ? '再来一局' : '等待对手'}</Text>
-                    </View>
-                    <View
-                      onClick={onExitPk}
-                      style={{
-                        flex: '1 1 0',
-                        height: '44px',
-                        borderRadius: '14px',
-                        backgroundColor: p.soft,
-                        border: `1px solid ${p.border}`,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
-                    >
-                      <Text style={{ fontSize: '14px', fontWeight: '700', color: p.text }}>返回单机</Text>
-                    </View>
-                  </View>
-                </View>
-              ) : (
                 <View style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                   <View
                     style={{
@@ -1635,7 +1319,6 @@ export function NativePlayStage(props: NativePlayStageProps) {
                         flex: '1 1 0',
                         height: '46px',
                         borderRadius: '14px',
-                        marginRight: '8px',
                         backgroundColor: p.btnBg,
                         display: 'flex',
                         alignItems: 'center',
@@ -1644,23 +1327,8 @@ export function NativePlayStage(props: NativePlayStageProps) {
                     >
                       <Text style={{ fontSize: '15px', fontWeight: '800', color: p.btnText }}>再来一轮</Text>
                     </View>
-                    <View
-                      onClick={onOpenPk}
-                      style={{
-                        flex: '1 1 0',
-                        height: '46px',
-                        borderRadius: '14px',
-                        backgroundColor: '#FFC457',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
-                    >
-                      <Text style={{ fontSize: '15px', fontWeight: '800', color: '#241A0C' }}>去双人 PK</Text>
-                    </View>
                   </View>
                 </View>
-              )}
             </View>
           ) : (
             <>
@@ -1931,16 +1599,6 @@ export function NativePlayStage(props: NativePlayStageProps) {
                 </View>
 
                 {/* Bottom Action Row (balanced 27% | 46% | 27%) */}
-                {pkMatch ? (
-                  <View style={{ display: 'flex', flexDirection: 'row', marginBottom: `${gap}px` }}>
-                    <View style={{ flex: '4 1 0', height: `${actionHeight}px`, borderRadius: '13px', marginRight: '8px', backgroundColor: p.soft, border: `1px solid ${p.border}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={{ fontSize: '13px', fontWeight: '700', color: p.sub }}>PK 同题中</Text>
-                    </View>
-                    <View style={{ flex: '6 1 0', height: `${actionHeight}px`, borderRadius: '13px', backgroundColor: p.soft, border: `1px solid ${p.border}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={{ fontSize: '13px', fontWeight: '800', color: p.accentDeep }}>{`锁定 ${mode} 键对战`}</Text>
-                    </View>
-                  </View>
-                ) : (
                   <View style={{ display: 'flex', flexDirection: 'row', marginBottom: `${gap}px` }}>
                     <View
                       onClick={skipWord}
@@ -1991,7 +1649,6 @@ export function NativePlayStage(props: NativePlayStageProps) {
                       <Text style={{ fontSize: '14px', fontWeight: '800', color: p.text }}>换新轮</Text>
                     </View>
                   </View>
-                )}
 
                 {/* Theme Row */}
                 <View style={{ display: 'flex', flexDirection: 'row' }}>
@@ -2025,34 +1682,6 @@ export function NativePlayStage(props: NativePlayStageProps) {
           )}
         </View>
 
-        {/* PK Countdown Full Overlay */}
-        {pkMatch && pkPhase === 'countdown' && pkState ? (
-          <View
-            style={{
-              position: 'fixed',
-              left: `${offsetLeft}px`,
-              top: '0px',
-              width: `${width}px`,
-              height: `${height}px`,
-              backgroundColor: 'rgba(10,8,6,0.68)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              zIndex: 40
-            }}
-          >
-            <Text style={{ fontSize: '14px', fontWeight: '700', color: '#FDE68A', marginBottom: '12px' }}>
-              {`房间 ${pkState.roomCode} · 双方同步倒计时`}
-            </Text>
-            <Text style={{ fontSize: '88px', fontWeight: '900', color: '#FFFBEB', lineHeight: '96px' }}>
-              {pkState.countdownNum > 0 ? String(pkState.countdownNum) : 'GO'}
-            </Text>
-            <Text style={{ fontSize: '13px', fontWeight: '600', color: '#FDE68A', marginTop: '14px' }}>
-              {`我方 ${mode} 键 · 对手 ${pkState.opp.mode} 键`}
-            </Text>
-          </View>
-        ) : null}
       </View>
 
       {/* Desktop Physical Keyboard Capture Dock (never rendered on phones) */}
