@@ -1,0 +1,23 @@
+{
+  "AppID": "tta961dfdc3725f6cf01",
+  "CardAppID": "ttc95fbfe2571b96f722",
+  "PlanName": "无字母盲打键盘 - 沉浸式手速盲打挑战作品",
+  "TemplateType": 5,
+  "CardRenderMode": 1,
+  "TemplateStyleType": 6,
+  "DataFetchMode": "dynamic",
+  "PrimaryColor": "#F6F2EA",
+  "BgMusicUrl": "https://lf-aihub.douyinvod.com/obj/developer/card_7725792553846377216_ext/d809657cd66e.mp3",
+  "BgmConfig": {
+    "auto_play": true,
+    "landing_behavior": "continue",
+    "bgm_ducking_volume": 0.35
+  },
+  "Button": "完整挑战",
+  "ContentInfoList": [
+    {
+      "PageIndex": "pages/index/index",
+      "PageURL": "https://www.iesdouyin.com/share/microapp/?token=QzcwQzQ3RUMwM0IzNzZueWV3MnEz&share_channel=copy"
+    }
+  ]
+}

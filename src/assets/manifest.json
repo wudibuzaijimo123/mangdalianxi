@@ -1,0 +1,24 @@
+{
+  "bgIvory": "https://lf-aihub.douyinpic.com/obj/developer/card_7725792553846377216_ext/64ec44c5de1e.jpg",
+  "appIcon": "https://lf-aihub.douyinpic.com/obj/developer/card_7725792553846377216_ext/f572711684a6.png",
+  "audio": {
+    "mahjong": [
+      "https://lf-aihub.douyinvod.com/obj/developer/card_7725792553846377216_ext/143a1b8a5fcf.mp3",
+      "https://lf-aihub.douyinvod.com/obj/developer/card_7725792553846377216_ext/8843ff8818fd.mp3",
+      "https://lf-aihub.douyinvod.com/obj/developer/card_7725792553846377216_ext/cd073c9767b9.mp3"
+    ],
+    "blue": [
+      "https://lf-aihub.douyinvod.com/obj/developer/card_7725792553846377216_ext/31672e253183.mp3",
+      "https://lf-aihub.douyinvod.com/obj/developer/card_7725792553846377216_ext/7675129ee276.mp3",
+      "https://lf-aihub.douyinvod.com/obj/developer/card_7725792553846377216_ext/3df479f09eef.mp3"
+    ],
+    "brown": [
+      "https://lf-aihub.douyinvod.com/obj/developer/card_7725792553846377216_ext/11ed131661d1.mp3",
+      "https://lf-aihub.douyinvod.com/obj/developer/card_7725792553846377216_ext/52d1170aaebc.mp3",
+      "https://lf-aihub.douyinvod.com/obj/developer/card_7725792553846377216_ext/1311319380b6.mp3"
+    ],
+    "backspace": "https://lf-aihub.douyinvod.com/obj/developer/card_7725792553846377216_ext/2d5ad9cf0aeb.mp3",
+    "wordClear": "https://lf-aihub.douyinvod.com/obj/developer/card_7725792553846377216_ext/f772b58b3251.mp3",
+    "roundClear": "https://lf-aihub.douyinvod.com/obj/developer/card_7725792553846377216_ext/7f64d7a1889c.mp3"
+  }
+}
