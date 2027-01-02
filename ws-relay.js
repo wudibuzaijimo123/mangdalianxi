@@ -6,6 +6,22 @@
 export const DEFAULT_PK_WS_URL = 'wss://api.game.yhj123.dpdns.org/mangda-pk-ws';
 export const BACKUP_PK_WS_URL = 'wss://pk-cf.yhj123.dpdns.org/mangda-pk-ws';
 
+/* Sticky failover window: once primary fails over to Cloudflare, subsequent rooms
+   skip primary for 5 minutes so reconnecting feels instant after ECS expires. */
+var PRIMARY_COOLDOWN_MS = 5 * 60 * 1000;
+var primaryDownUntil = 0;
+
+function isForceCloudflare() {
+  try {
+    if (typeof window !== 'undefined' && window.location && window.location.search) {
+      var sp = new URLSearchParams(window.location.search);
+      var r = (sp.get('relay') || '').toLowerCase();
+      if (r === 'cf' || r === 'cloudflare' || r === 'backup') return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
 export function createWsRelay(opts) {
   var urls = (opts && Array.isArray(opts.urls) && opts.urls.length)
     ? opts.urls.slice()
@@ -57,14 +73,16 @@ export function createWsRelay(opts) {
   function scheduleReconnect(wasEverOpened) {
     if (closedByUser || reconnectTimer) return;
     retryCount += 1;
-    var delay = Math.min(3000, 450 + retryCount * 400);
+    var delay = Math.min(3000, 400 + retryCount * 350);
 
     if (!wasEverOpened && urls.length > 1) {
       consecutiveFails += 1;
-      if (endpointIdx === 0 && consecutiveFails >= 2) {
+      if (endpointIdx === 0 && consecutiveFails >= 1) {
+        /* Switch promptly to permanent Cloudflare backup and remember for 5 min */
         endpointIdx = 1;
+        primaryDownUntil = Date.now() + PRIMARY_COOLDOWN_MS;
         consecutiveFails = 0;
-        delay = 180;
+        delay = 120;
       } else if (endpointIdx === 1 && consecutiveFails >= 3) {
         endpointIdx = 0;
         consecutiveFails = 0;
@@ -97,7 +115,7 @@ export function createWsRelay(opts) {
       return;
     }
 
-    var timeoutMs = endpointIdx === 0 ? 3500 : 6500;
+    var timeoutMs = endpointIdx === 0 ? 2600 : 6000;
     var connectTimeout = setTimeout(function () {
       if (ws && ws.readyState !== 1) {
         try { ws.close(); } catch (_) {}
@@ -110,6 +128,7 @@ export function createWsRelay(opts) {
       isConnected = true;
       retryCount = 0;
       consecutiveFails = 0;
+      if (endpointIdx === 0) primaryDownUntil = 0;
       if (activeRoom) {
         rawSend({ op: 'join', room: activeRoom });
       }
@@ -148,8 +167,12 @@ export function createWsRelay(opts) {
     if (room) activeRoom = String(room).trim();
     closedByUser = false;
     retryCount = 0;
-    endpointIdx = 0;
     consecutiveFails = 0;
+    if (urls.length > 1 && (isForceCloudflare() || Date.now() < primaryDownUntil)) {
+      endpointIdx = 1;
+    } else {
+      endpointIdx = 0;
+    }
     openSocket();
   }
 

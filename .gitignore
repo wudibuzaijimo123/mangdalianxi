@@ -1,5 +1,7 @@
 .douyin-interact-bridge-cli/
+.workbuddy/
 preview/
+debug.log
 *.tmp.wav
 .DS_Store
 Thumbs.db
